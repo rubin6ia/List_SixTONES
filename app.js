@@ -8,6 +8,10 @@ let categories = [];
 let videos = [];
 let editingVideo = null;
 let editingCategory = null;
+let videoSort = "date-desc";
+let performerFilters = [];
+const performers = ["SixTONES", "ジェシー", "京本大我", "松村北斗", "髙地優吾", "森本慎太郎", "田中樹"];
+const jaCollator = new Intl.Collator("ja", { numeric: true, sensitivity: "base" });
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateLabel = d => d ? new Date(d+"T00:00:00").toLocaleDateString("ja-JP") : "";
@@ -25,7 +29,11 @@ async function loadData(){
   if(c.error || v.error) throw new Error(c.error?.message || v.error?.message);
   categories=c.data||[]; videos=v.data||[];
 }
-function childrenOf(parent){return categories.filter(c => c.parent_id === (parent || null));}
+function childrenOf(parent){
+  return categories
+    .filter(c => c.parent_id === (parent || null))
+    .sort((a,b) => (Number(a.sort_order)||0) - (Number(b.sort_order)||0) || jaCollator.compare(a.name,b.name));
+}
 function descendants(id){const out=[];const walk=x=>{childrenOf(x).forEach(c=>{out.push(c);walk(c.id)})};walk(id);return out;}
 function countVideos(id){const ids=[id,...descendants(id).map(x=>x.id)];return videos.filter(v=>ids.includes(v.category_id)).length;}
 function crumbs(id){
@@ -44,21 +52,78 @@ function renderCategoryCards(parent){
   if(!rows.length)return `<div class="empty">このカテゴリにはサブカテゴリがありません。</div>`;
   return `<div class="category-list">${rows.map(c=>`<a class="category-card" href="#/category/${c.id}"><div class="category-left"><span class="folder-icon">▱</span><div><div class="category-name">${esc(c.name)}</div><div class="category-meta">${countVideos(c.id)} VIDEOS · ${childrenOf(c.id).length} SUBCATEGORIES</div></div></div><span class="arrow">›</span></a>`).join("")}</div>`;
 }
+function splitOtherPerformers(value){
+  return String(value || "").split(/[、,\n]/).map(x=>x.trim()).filter(Boolean);
+}
+function videoPerformerNames(v){
+  const fixed = Array.isArray(v.performers) ? v.performers : [];
+  return [...new Set([...fixed, ...splitOtherPerformers(v.other_performers)])];
+}
+function sortVideos(list){
+  return [...list].sort((a,b)=>{
+    if(videoSort.startsWith("date")){
+      if(!a.date && b.date) return 1;
+      if(a.date && !b.date) return -1;
+      const cmp=(a.date||"").localeCompare(b.date||"");
+      return videoSort==="date-asc" ? cmp : -cmp;
+    }
+    const aTitle=(a.title_kana||a.title||"").trim();
+    const bTitle=(b.title_kana||b.title||"").trim();
+    const cmp=jaCollator.compare(aTitle,bTitle);
+    return videoSort==="title-asc" ? cmp : -cmp;
+  });
+}
+function availablePerformers(list){
+  const customs=[...new Set(list.flatMap(v=>splitOtherPerformers(v.other_performers)))].sort((a,b)=>jaCollator.compare(a,b));
+  return [...performers,...customs];
+}
+function renderPerformerFilters(list){
+  const options=availablePerformers(list);
+  return `<div class="performer-filter-area"><span class="filter-caption">出演者で絞り込み（複数選択可）</span><div class="performer-filter-buttons">${options.map(name=>`<button type="button" class="performer-chip ${performerFilters.includes(name)?"selected":""}" data-performer-filter="${esc(name)}" aria-pressed="${performerFilters.includes(name)}">${esc(name)}</button>`).join("")}</div>${performerFilters.length?`<button type="button" class="clear-performer-filter" id="clear-performer-filter">選択をクリア</button>`:""}</div>`;
+}
+function renderVideoControls(list){
+  const sortBy=videoSort.split("-")[0], sortOrder=videoSort.split("-")[1]||"desc";
+  return `<div class="video-controls"><label>並べ替え <select id="video-sort-by">
+    <option value="date" ${sortBy==="date"?"selected":""}>日付</option>
+    <option value="title" ${sortBy==="title"?"selected":""}>名前</option>
+  </select></label><label>順序 <select id="video-sort-order">
+    <option value="asc" ${sortOrder==="asc"?"selected":""}>昇順</option>
+    <option value="desc" ${sortOrder==="desc"?"selected":""}>降順</option>
+  </select></label></div>${renderPerformerFilters(list)}`;
+}
 function renderVideos(list){
-  if(!list.length)return `<div class="empty">該当する動画はまだ登録されていません。</div>`;
-  return `<div class="video-list">${list.map(v=>`<article class="video-row"><div><div class="video-title">${esc(v.title)}</div><div class="video-sub">${v.date?`<span>${dateLabel(v.date)}</span>`:""}<span>${esc(categoryPath(v.category_id))}</span></div>${v.memo?`<div class="memo">${esc(v.memo)}</div>`:""}</div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`).join("")}</div>`;
+  const filtered=performerFilters.length ? list.filter(v=>performerFilters.every(name=>videoPerformerNames(v).includes(name))) : list;
+  const controls=renderVideoControls(list);
+  if(!filtered.length)return `${controls}<div class="empty">該当する動画はまだ登録されていません。</div>`;
+  const sorted=sortVideos(filtered);
+  return `${controls}<div class="video-list">${sorted.map(v=>`<article class="video-row"><div><div class="video-title">${esc(v.title)}</div><div class="video-sub">${v.date?`<span>${dateLabel(v.date)}</span>`:""}<span>${esc(categoryPath(v.category_id))}</span>${videoPerformerNames(v).length?`<span>出演：${videoPerformerNames(v).map(esc).join("・")}</span>`:""}</div>${v.memo?`<div class="memo">${esc(v.memo)}</div>`:""}</div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`).join("")}</div>`;
+}
+function bindVideoControls(list, container){
+  const sortBy=container.querySelector("#video-sort-by");
+  const sortOrder=container.querySelector("#video-sort-order");
+  const updateSort=()=>{videoSort=`${sortBy.value}-${sortOrder.value}`;container.innerHTML=renderVideos(list);bindVideoControls(list,container)};
+  if(sortBy) sortBy.addEventListener("change",updateSort);
+  if(sortOrder) sortOrder.addEventListener("change",updateSort);
+  container.querySelectorAll("[data-performer-filter]").forEach(button=>button.addEventListener("click",()=>{
+    const name=button.dataset.performerFilter;
+    performerFilters=performerFilters.includes(name)?performerFilters.filter(x=>x!==name):[...performerFilters,name];
+    container.innerHTML=renderVideos(list);bindVideoControls(list,container);
+  }));
+  const clear=container.querySelector("#clear-performer-filter");
+  if(clear) clear.addEventListener("click",()=>{performerFilters=[];container.innerHTML=renderVideos(list);bindVideoControls(list,container)});
 }
 function renderHome(){
   setNav(false);
   app.innerHTML=`<section class="hero"><div><div class="eyebrow">PERSONAL VIDEO COLLECTION</div><h1>SixTONES</h1><p>動画所持リスト</p></div><div class="count">${videos.length} VIDEOS</div></section>
-  <div class="search-wrap"><input id="search" type="search" placeholder="動画タイトル・備考・カテゴリで検索"></div>
+  <div class="search-wrap"><input id="search" type="search" placeholder="動画タイトル・出演者・備考・カテゴリで検索"></div>
   <div id="home-results"><p class="section-label">CATEGORIES</p>${renderCategoryCards(null)}</div>`;
   document.querySelector("#search").addEventListener("input",e=>{
     const q=e.target.value.trim().toLowerCase();
     const target=document.querySelector("#home-results");
     if(!q){target.innerHTML=`<p class="section-label">CATEGORIES</p>${renderCategoryCards(null)}`;return;}
-    const found=videos.filter(v=>[v.title,v.memo,v.quality,categoryPath(v.category_id)].join(" ").toLowerCase().includes(q));
+    const found=videos.filter(v=>[v.title,v.memo,v.quality,categoryPath(v.category_id),...(v.performers||[]),v.other_performers].join(" ").toLowerCase().includes(q));
     target.innerHTML=`<p class="section-label">SEARCH RESULTS · ${found.length}</p>${renderVideos(found)}`;
+    bindVideoControls(found,target);
   });
 }
 function renderCategory(id){
@@ -73,6 +138,7 @@ function renderCategory(id){
     ${childrenOf(id).length?`<p class="section-label">SUBCATEGORIES</p>${sub}`:""}
     ${own.length?`<p class="section-label" style="margin-top:32px">VIDEOS · ${own.length}</p>${renderVideos(own)}`:""}
     ${!childrenOf(id).length&&!own.length?`<div class="empty">このカテゴリにはまだ登録がありません。</div>`:""}`;
+  bindVideoControls(own,app);
 }
 function renderAdmin(){
   setNav(true);
@@ -93,13 +159,15 @@ function renderAdmin(){
   <div class="toolbar"><strong>動画管理</strong><button class="btn" id="add-video">＋ 動画を追加</button></div>
   <section class="panel" id="video-editor"><h2>${editingVideo?"動画を編集":"動画を登録"}</h2><form id="video-form">
     <div class="field"><label>動画タイトル *</label><input name="title" required value="${esc(editingVideo?.title||"")}" placeholder="例：メンバーからのメッセージ"></div>
-    <div class="form-grid"><div class="field"><label>カテゴリ *</label><select name="category_id" required><option value="">カテゴリを選択</option>${categoryOptions(editingVideo?.category_id||"")}</select></div><div class="field"><label>投稿日・公開日</label><input name="date" type="date" value="${esc(editingVideo?.date||"")}"></div></div>
+    <div class="field"><label>タイトルの読み（名前順用・任意）</label><input name="title_kana" value="${esc(editingVideo?.title_kana||"")}" placeholder="例：めんばーからのめっせーじ"><small class="field-help">漢字を含むタイトルを正確な読み順にしたい場合に、ひらがなで入力してください。</small></div>
+    <div class="field"><label>出演者（複数選択可・タップして選択）</label><div class="performer-options">${performers.map(x=>`<label class="performer-choice"><input type="checkbox" name="performers" value="${esc(x)}" ${(editingVideo?.performers||[]).includes(x)?"checked":""}><span>${esc(x)}</span></label>`).join("")}<button type="button" id="show-other-performer" class="performer-choice other-choice">＋ 他の人</button></div><div id="other-performer-field" class="other-performer-editor ${editingVideo?.other_performers?"":"hidden"}"><label>追加する出演者名</label><div class="add-other-row"><input id="other-performer-input" placeholder="名前を1人ずつ入力"><button type="button" class="btn secondary" id="add-other-performer">追加</button></div><div id="other-performer-tags" class="other-performer-tags"></div><input type="hidden" name="other_performers" id="other-performers-value" value="${esc(splitOtherPerformers(editingVideo?.other_performers).join("\n"))}"></div></div>
+    <div class="form-grid"><div class="field"><label>カテゴリ *</label><select name="category_id" required><option value="">カテゴリを選択</option>${categoryOptions(editingVideo?.category_id||"")}</select></div><div class="field"><label>動画の日付（投稿日・公開日）</label><input name="date" type="date" value="${esc(editingVideo?.date||"")}"></div></div>
     <div class="form-grid"><div class="field"><label>画質</label><select name="quality"><option value="">未設定</option>${["1080p","720p","480p","360p","音声のみ","その他"].map(x=>`<option ${editingVideo?.quality===x?"selected":""}>${x}</option>`).join("")}</select></div><div class="field"><label>備考</label><input name="memo" value="${esc(editingVideo?.memo||"")}" placeholder="必要に応じて入力"></div></div>
     <div class="inline-actions"><button class="btn" type="submit">${editingVideo?"変更を保存":"登録する"}</button><button class="btn secondary" type="button" id="cancel-video">クリア</button></div><div id="video-message"></div>
   </form></section>
   <div class="toolbar"><strong>カテゴリ管理</strong><button class="btn" id="add-category">＋ カテゴリを追加</button></div>
   <section class="panel" id="category-editor"><h2>${editingCategory?"カテゴリを編集":"カテゴリを追加"}</h2><form id="category-form"><div class="field"><label>カテゴリ名 *</label><input name="name" required value="${esc(editingCategory?.name||"")}" placeholder="例：FC動画"></div><div class="field"><label>親カテゴリ（空欄なら最上位）</label><select name="parent_id"><option value="">最上位カテゴリ</option>${categoryOptions(editingCategory?.parent_id||"")}</select></div><div class="inline-actions"><button class="btn" type="submit">${editingCategory?"変更を保存":"追加する"}</button><button class="btn secondary" type="button" id="cancel-category">クリア</button></div><div id="category-message"></div></form></section>
-  <section class="panel"><h2>登録済み動画（${videos.length}件）</h2>${videos.length?videos.map(v=>`<div class="admin-category"><div class="row"><div><strong>${esc(v.title)}</strong><br><small>${esc(categoryPath(v.category_id))} ${v.date?" · "+dateLabel(v.date):""} ${v.quality?" · "+esc(v.quality):""}</small></div><div class="inline-actions"><button class="btn secondary small" data-edit-video="${v.id}">編集</button><button class="btn danger small" data-delete-video="${v.id}">削除</button></div></div></div>`).join(""):`<div class="empty">動画はまだ登録されていません。</div>`}</section>
+  <section class="panel"><h2>登録済み動画（${videos.length}件）</h2>${videos.length?videos.map(v=>`<div class="admin-category"><div class="row"><div><strong>${esc(v.title)}</strong><br><small>${esc(categoryPath(v.category_id))} ${v.date?" · "+dateLabel(v.date):""} ${v.quality?" · "+esc(v.quality):""} ${videoPerformerNames(v).length?" · 出演："+videoPerformerNames(v).map(esc).join("・"):""}</small></div><div class="inline-actions"><button class="btn secondary small" data-edit-video="${v.id}">編集</button><button class="btn danger small" data-delete-video="${v.id}">削除</button></div></div></div>`).join(""):`<div class="empty">動画はまだ登録されていません。</div>`}</section>
   <section class="panel"><h2>カテゴリ構成</h2>${renderAdminCategories(null)}</section></div>`;
   document.querySelector("#logout").onclick=async()=>{await sb.auth.signOut();currentUser=null;editingVideo=null;editingCategory=null;location.hash="#/admin";renderAdmin()};
   document.querySelector("#add-video").onclick=()=>{editingVideo=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
@@ -107,19 +175,46 @@ function renderAdmin(){
   document.querySelector("#add-category").onclick=()=>{editingCategory=null;renderAdmin();document.querySelector("#category-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#cancel-category").onclick=()=>{editingCategory=null;renderAdmin()};
   document.querySelector("#video-form").onsubmit=saveVideo;
+  const otherField=document.querySelector("#other-performer-field");
+  const otherInput=document.querySelector("#other-performer-input");
+  const otherValue=document.querySelector("#other-performers-value");
+  const otherTags=document.querySelector("#other-performer-tags");
+  let customNames=splitOtherPerformers(otherValue.value);
+  const renderOtherTags=()=>{otherValue.value=customNames.join("\n");otherTags.innerHTML=customNames.map((name,i)=>`<span class="other-name-tag">${esc(name)}<button type="button" data-remove-other="${i}" aria-label="${esc(name)}を削除">×</button></span>`).join("");otherTags.querySelectorAll("[data-remove-other]").forEach(b=>b.onclick=()=>{customNames.splice(Number(b.dataset.removeOther),1);renderOtherTags()})};
+  renderOtherTags();
+  document.querySelector("#show-other-performer").onclick=()=>{otherField.classList.toggle("hidden");if(!otherField.classList.contains("hidden"))otherInput.focus()};
+  const addOther=()=>{const name=otherInput.value.trim();if(!name)return;if(!customNames.includes(name)&&!performers.includes(name))customNames.push(name);otherInput.value="";renderOtherTags()};
+  document.querySelector("#add-other-performer").onclick=addOther;
+  otherInput.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addOther()}});
   document.querySelector("#category-form").onsubmit=saveCategory;
   document.querySelectorAll("[data-edit-video]").forEach(b=>b.onclick=()=>{editingVideo=videos.find(v=>v.id===b.dataset.editVideo);renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
   document.querySelectorAll("[data-delete-video]").forEach(b=>b.onclick=async()=>{if(confirm("この動画を削除しますか？")){const {error}=await sb.from("videos").delete().eq("id",b.dataset.deleteVideo);if(error)alert(error.message);else{await refresh();renderAdmin()}}});
   document.querySelectorAll("[data-edit-category]").forEach(b=>b.onclick=()=>{editingCategory=categories.find(c=>c.id===b.dataset.editCategory);renderAdmin();document.querySelector("#category-editor").scrollIntoView({behavior:"smooth"})});
+  document.querySelectorAll("[data-move-category]").forEach(b=>b.onclick=()=>moveCategory(b.dataset.moveCategory, Number(b.dataset.direction)));
   document.querySelectorAll("[data-delete-category]").forEach(b=>b.onclick=async()=>{const id=b.dataset.deleteCategory;if(countVideos(id)||childrenOf(id).length){alert("動画またはサブカテゴリがあるカテゴリは削除できません。先に中身を移動・削除してください。");return;}if(confirm("このカテゴリを削除しますか？")){const {error}=await sb.from("categories").delete().eq("id",id);if(error)alert(error.message);else{await refresh();renderAdmin()}}});
 }
 function renderAdminCategories(parent,depth=0){
   const rows=childrenOf(parent);if(!rows.length)return depth===0?`<div class="empty">カテゴリはまだありません。</div>`:"";
-  return rows.map(c=>`<div class="admin-category" style="margin-left:${depth*16}px"><div class="row"><div><strong>${"　".repeat(depth)}▱ ${esc(c.name)}</strong><br><small>${countVideos(c.id)}件の動画 · ${childrenOf(c.id).length}件の下位カテゴリ</small></div><div class="inline-actions"><button class="btn secondary small" data-edit-category="${c.id}">編集</button><button class="btn danger small" data-delete-category="${c.id}">削除</button></div></div></div>${renderAdminCategories(c.id,depth+1)}`).join("");
+  return rows.map((c,index)=>`<div class="admin-category" style="margin-left:${depth*16}px"><div class="row"><div><strong>${"　".repeat(depth)}▱ ${esc(c.name)}</strong><br><small>${countVideos(c.id)}件の動画 · ${childrenOf(c.id).length}件の下位カテゴリ</small></div><div class="inline-actions reorder-actions"><button class="btn secondary small reorder-btn" data-move-category="${c.id}" data-direction="-1" ${index===0?"disabled":""} aria-label="${esc(c.name)}を上へ">↑</button><button class="btn secondary small reorder-btn" data-move-category="${c.id}" data-direction="1" ${index===rows.length-1?"disabled":""} aria-label="${esc(c.name)}を下へ">↓</button><button class="btn secondary small" data-edit-category="${c.id}">編集</button><button class="btn danger small" data-delete-category="${c.id}">削除</button></div></div></div>${renderAdminCategories(c.id,depth+1)}`).join("");
+}
+async function moveCategory(id,direction){
+  const current=categories.find(c=>c.id===id);
+  if(!current)return;
+  const siblings=childrenOf(current.parent_id);
+  const from=siblings.findIndex(c=>c.id===id);
+  const to=from+direction;
+  if(from<0||to<0||to>=siblings.length)return;
+  [siblings[from],siblings[to]]=[siblings[to],siblings[from]];
+  const updates=siblings.map((category,index)=>sb.from("categories").update({sort_order:index}).eq("id",category.id));
+  const results=await Promise.all(updates);
+  const failed=results.find(result=>result.error);
+  if(failed){alert("並べ替えを保存できませんでした："+failed.error.message);await refresh();renderAdmin();return;}
+  await refresh();
+  renderAdmin();
 }
 async function saveVideo(e){
   e.preventDefault();const f=new FormData(e.currentTarget);
-  const row={title:f.get("title").trim(),category_id:f.get("category_id"),date:f.get("date")||null,memo:f.get("memo").trim(),quality:f.get("quality")||null};
+  const row={title:f.get("title").trim(),title_kana:f.get("title_kana").trim()||null,category_id:f.get("category_id"),date:f.get("date")||null,memo:f.get("memo").trim(),quality:f.get("quality")||null,performers:f.getAll("performers"),other_performers:(f.get("other_performers")||"").trim()||null};
   const query=editingVideo?sb.from("videos").update(row).eq("id",editingVideo.id):sb.from("videos").insert(row);
   const {error}=await query;
   const msg=document.querySelector("#video-message");
@@ -129,7 +224,10 @@ async function saveVideo(e){
 async function saveCategory(e){
   e.preventDefault();const f=new FormData(e.currentTarget);const name=f.get("name").trim();const parent=f.get("parent_id")||null;
   if(editingCategory && (parent===editingCategory.id || descendants(editingCategory.id).some(x=>x.id===parent))){document.querySelector("#category-message").className="error";document.querySelector("#category-message").textContent="自分自身または自分の下位カテゴリは親に指定できません。";return;}
+  const changedParent=editingCategory && (editingCategory.parent_id || null)!==parent;
+  const siblingRows=childrenOf(parent).filter(c=>!editingCategory || c.id!==editingCategory.id);
   const row={name,parent_id:parent};
+  if(!editingCategory || changedParent) row.sort_order=siblingRows.length;
   const query=editingCategory?sb.from("categories").update(row).eq("id",editingCategory.id):sb.from("categories").insert(row);
   const {error}=await query;
   if(error){const msg=document.querySelector("#category-message");msg.className="error";msg.textContent=error.message;return;}
