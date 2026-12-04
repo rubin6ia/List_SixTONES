@@ -30,3 +30,63 @@
 .reorder-btn{min-width:30px;padding:6px 8px!important;font-size:13px!important;line-height:1}
 .reorder-btn:disabled{opacity:.25;cursor:not-allowed}
 @media(max-width:650px){.admin-category .row{align-items:flex-start;flex-direction:column}.admin-category .inline-actions{width:100%}.reorder-actions{justify-content:flex-end}}
+
+/* Equal-width performer buttons and sorting controls */
+.performer-options,
+.performer-filter-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.performer-choice,
+.performer-chip {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.video-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.video-controls label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+.video-controls select {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  .performer-options,
+  .performer-filter-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .performer-choice,
+  .performer-chip {
+    min-height: 38px;
+    padding: 0 6px;
+  }
+  .video-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex-direction: initial;
+    align-items: initial;
+  }
+  .video-controls label {
+    justify-content: initial;
+  }
+  .video-controls select {
+    max-width: none;
+    flex: initial;
+  }
+}
