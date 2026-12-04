@@ -374,3 +374,26 @@
   .video-list .video-sub { margin-top: 1px !important; line-height: 1.15 !important; }
   .video-list .memo { margin-top: 1px !important; line-height: 1.2 !important; }
 }
+
+/* 2026-12-05 definitive layout override */
+.performer-options .performer-choice {
+  width: 86px !important; min-width: 86px !important; max-width: 86px !important;
+  flex: 0 0 86px !important; min-height: 38px !important; padding: 0 3px !important;
+  box-sizing: border-box !important; justify-content: center !important; white-space: nowrap !important;
+}
+.performer-filter-buttons .performer-chip {
+  width: 80px !important; min-width: 80px !important; max-width: 80px !important;
+  flex: 0 0 80px !important; min-height: 26px !important; padding: 3px 2px !important;
+  box-sizing: border-box !important; justify-content: center !important; white-space: nowrap !important;
+}
+.video-list { gap: 2px !important; }
+.video-list .video-row { padding: 2px 7px !important; min-height: 0 !important; gap: 5px !important; }
+.video-list .video-title { font-size: 11px !important; line-height: 1.15 !important; margin: 0 !important; }
+.video-list .video-sub { font-size: 9px !important; line-height: 1.1 !important; margin-top: 0 !important; gap: 3px 6px !important; }
+.video-list .memo { font-size: 9px !important; line-height: 1.15 !important; margin-top: 1px !important; }
+.video-list .quality { font-size: 8px !important; line-height: 1.1 !important; padding: 1px 3px !important; }
+@media (max-width: 650px) {
+  .performer-options .performer-choice { width: 86px !important; min-width: 86px !important; max-width: 86px !important; flex-basis: 86px !important; min-height: 36px !important; }
+  .performer-filter-buttons .performer-chip { width: 80px !important; min-width: 80px !important; max-width: 80px !important; flex-basis: 80px !important; min-height: 24px !important; }
+  .video-list .video-row { padding: 2px 6px !important; align-items: center !important; }
+}
