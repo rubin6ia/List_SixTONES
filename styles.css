@@ -189,3 +189,118 @@
     padding: 4px 8px;
   }
 }
+
+/* Final compact layout: prioritize the video list on mobile and desktop */
+.category-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -12px 0 12px;
+}
+.category-navigation .back-link,
+.category-navigation .top-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin: 0;
+  padding: 4px 0;
+  color: #777;
+  font-size: 11px;
+  text-decoration: none;
+}
+.category-navigation .top-link { color: var(--accent); }
+.crumbs {
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.crumbs a {
+  color: #8b8178;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.crumb-separator { color: #b8b0a8; }
+.current-crumb { color: var(--ink); font-weight: 600; }
+
+/* Performer chips keep their natural, minimum width */
+.performer-filter-area {
+  padding: 6px 8px;
+  margin: 0 0 8px;
+}
+.filter-caption { margin-bottom: 5px; }
+.performer-filter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.performer-chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 25px;
+  padding: 3px 7px;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.clear-performer-filter { margin-top: 4px; }
+
+/* Sorting stays on one compact line */
+.video-controls {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 12px;
+  margin: 0 0 6px;
+  font-size: 10px;
+}
+.video-controls label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.video-controls select {
+  width: auto;
+  min-width: 76px;
+  max-width: none;
+  padding: 4px 20px 4px 6px;
+  font-size: 10px;
+}
+
+/* Denser video rows: less vertical whitespace */
+.video-list { gap: 5px; }
+.video-row {
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+}
+.video-title { font-size: 12px; line-height: 1.4; }
+.video-sub { gap: 7px; margin-top: 3px; line-height: 1.35; }
+.memo { margin-top: 4px; line-height: 1.4; }
+.quality { padding: 3px 6px; }
+
+@media (max-width: 650px) {
+  .category-navigation { margin-top: -8px; margin-bottom: 8px; }
+  .crumbs { margin-bottom: 9px; font-size: 10px; }
+  .video-controls {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    gap: 6px 10px;
+  }
+  .video-controls label { flex-direction: row; justify-content: flex-start; }
+  .video-controls select { min-width: 70px; flex: 0 0 auto; }
+  .performer-filter-area { padding: 6px 7px; }
+  .performer-filter-buttons { gap: 4px; }
+  .performer-chip { min-height: 24px; padding: 3px 6px; font-size: 10px; }
+  .video-row { padding: 8px 9px; align-items: flex-start; }
+  .video-title { font-size: 12px; }
+  .video-sub { font-size: 9px; gap: 5px 7px; }
+  .memo { font-size: 10px; }
+}

@@ -133,8 +133,8 @@ function renderCategory(id){
   const chain=crumbs(id);
   const sub=renderCategoryCards(id);
   const own=videos.filter(v=>v.category_id===id);
-  app.innerHTML=`<a class="back-link" href="${c.parent_id?`#/category/${c.parent_id}`:"#/"}">← 戻る</a>
-    <div class="hero"><div><div class="crumbs"><a href="#/">SixTONES</a>${chain.map(x=>`<span> / </span><span>${esc(x.name)}</span>`).join("")}</div><div class="eyebrow">CATEGORY</div><h1>${esc(c.name)}</h1></div><div class="count">${countVideos(id)} VIDEOS</div></div>
+  app.innerHTML=`<div class="category-navigation"><a class="back-link" href="${c.parent_id?`#/category/${c.parent_id}`:"#/"}">← 1つ戻る</a><a class="top-link" href="#/">↑ トップへ戻る</a></div>
+    <div class="hero"><div><nav class="crumbs" aria-label="フォルダ階層"><a href="#/">SixTONES</a>${chain.map((x,index)=>`<span class="crumb-separator">›</span>${index===chain.length-1?`<span class="current-crumb" aria-current="page">${esc(x.name)}</span>`:`<a href="#/category/${x.id}">${esc(x.name)}</a>`}`).join("")}</nav><div class="eyebrow">CATEGORY</div><h1>${esc(c.name)}</h1></div><div class="count">${countVideos(id)} VIDEOS</div></div>
     ${childrenOf(id).length?`<p class="section-label">SUBCATEGORIES</p>${sub}`:""}
     ${own.length?`<p class="section-label" style="margin-top:32px">VIDEOS · ${own.length}</p>${renderVideos(own)}`:""}
     ${!childrenOf(id).length&&!own.length?`<div class="empty">このカテゴリにはまだ登録がありません。</div>`:""}`;
@@ -241,3 +241,5 @@ async function route(){
 sb.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null});
 window.addEventListener("hashchange",route);
 route();
+
+// UI update build: compact video rows, clickable breadcrumbs, and top navigation.
