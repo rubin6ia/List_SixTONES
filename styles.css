@@ -458,3 +458,17 @@
   .video-list .video-kind-icon { flex-basis:16px; width:16px; height:16px; }
   .video-list .video-kind-label { font-size:8px; padding:2px 4px; }
 }
+
+/* 管理画面：大量の登録動画を探しやすくする検索・ページ送り */
+.admin-video-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+.admin-video-tools input{flex:1;min-width:0;padding:12px 13px;border:1px solid var(--line);border-radius:2px;background:#fff;outline:none}
+.admin-video-tools input:focus{border-color:#9b8879}
+.admin-video-count{font-size:10px;color:var(--muted);white-space:nowrap}
+.admin-video-info{min-width:0;overflow-wrap:anywhere}
+.admin-pagination{display:flex;align-items:center;justify-content:center;gap:16px;margin:20px 0 2px;font-size:11px;color:var(--muted)}
+.admin-pagination button:disabled{opacity:.35;cursor:not--allowed}
+.copy-draft-note{margin:-6px 0 16px;padding:10px 12px;background:#f3f0eb;border-left:3px solid #a08c7c;color:#6f655d;font-size:11px;line-height:1.7}
+.video-row-audio{border-left:3px solid #8d789e;background:#fcfaff}
+.video-row-audio .video-kind-icon{color:#80628f}
+.audio-kind-label{display:inline-flex;align-items:center;padding:3px 7px;border:1px solid #e3d9e9;border-radius:2px;color:#80628f;font-size:9px;white-space:nowrap}
+@media(max-width:650px){.admin-video-tools{align-items:stretch;flex-direction:column}.admin-video-count{text-align:right}.admin-pagination{gap:10px}.admin-video-info{width:100%}}

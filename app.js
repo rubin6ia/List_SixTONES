@@ -8,6 +8,10 @@ let categories = [];
 let videos = [];
 let detailTables = [];
 let editingVideo = null;
+let videoDraft = null; // 既存レコードを複製して新規登録するための入力下書き
+let adminVideoQuery = "";
+let adminVideoPage = 1;
+const ADMIN_VIDEO_PAGE_SIZE = 20;
 let editingCategory = null;
 let videoSort = "date-asc";
 let performerFilters = [];
@@ -102,7 +106,10 @@ function renderVideos(list){
   return `${controls}<div class="video-list">${sorted.map(v=>{
     const tableCount=detailTables.filter(t=>t.video_id===v.id).length;
     const hasTables=tableCount>0;
-    return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":"video-row-single"}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${hasTables?"▤":"▶"}</span><div class="video-title">${esc(v.title)}</div><span class="video-kind-label">${hasTables?`一覧あり · ${tableCount}表`:"動画"}</span></div><div class="video-sub">${v.date?`<span>${dateLabel(v.date)}</span>`:""}<span>${esc(categoryPath(v.category_id))}</span>${videoPerformerNames(v).length?`<span>出演：${videoPerformerNames(v).map(esc).join("・")}</span>`:""}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
+    const audioOnly=v.quality==="音声のみ";
+    const kindIcon=audioOnly?"♫":hasTables?"▤":"▶";
+    const kindLabel=hasTables?`一覧あり · ${tableCount}表`:audioOnly?"音声":"動画";
+    return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":"video-row-single"} ${audioOnly?"video-row-audio":""}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":audioOnly?"音声の詳細を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${kindIcon}</span><div class="video-title">${esc(v.title)}</div><span class="video-kind-label">${kindLabel}</span>${hasTables&&audioOnly?`<span class="audio-kind-label">音声</span>`:""}</div><div class="video-sub">${v.date?`<span>${dateLabel(v.date)}</span>`:""}<span>${esc(categoryPath(v.category_id))}</span>${videoPerformerNames(v).length?`<span>出演：${videoPerformerNames(v).map(esc).join("・")}</span>`:""}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
   }).join("")}</div>`;
 }
 function bindVideoControls(list, container){
@@ -218,6 +225,29 @@ function renderCategory(id){
   const videoResults=app.querySelector("#category-video-results");
   if(videoResults) bindVideoControls(own,videoResults);
 }
+function adminVideoMatches(v, query){
+  const q=String(query||"").trim().toLocaleLowerCase("ja");
+  if(!q)return true;
+  return [v.title,v.title_kana,v.memo,v.quality,categoryPath(v.category_id),v.date,...videoPerformerNames(v)].join(" ").toLocaleLowerCase("ja").includes(q);
+}
+function renderAdminVideoList(){
+  const target=document.querySelector("#admin-video-list");
+  if(!target)return;
+  const matched=videos.filter(v=>adminVideoMatches(v,adminVideoQuery));
+  const pageCount=Math.max(1,Math.ceil(matched.length/ADMIN_VIDEO_PAGE_SIZE));
+  adminVideoPage=Math.min(Math.max(1,adminVideoPage),pageCount);
+  const start=(adminVideoPage-1)*ADMIN_VIDEO_PAGE_SIZE;
+  const pageRows=matched.slice(start,start+ADMIN_VIDEO_PAGE_SIZE);
+  const countLabel=document.querySelector("#admin-video-count");
+  if(countLabel)countLabel.textContent=`${matched.length}件該当 / 全${videos.length}件`;
+  target.innerHTML=`${pageRows.length?pageRows.map(v=>`<div class="admin-category"><div class="row"><div class="admin-video-info"><strong>${esc(v.title)}</strong><br><small>${esc(categoryPath(v.category_id))} ${v.date?" · "+dateLabel(v.date):""} ${v.quality?" · "+esc(v.quality):""} ${videoPerformerNames(v).length?" · 出演："+videoPerformerNames(v).map(esc).join("・"):""}</small></div><div class="inline-actions"><button class="btn secondary small" data-edit-video="${v.id}">編集</button><button class="btn secondary small" data-copy-video="${v.id}">複製して追加</button><button class="btn danger small" data-delete-video="${v.id}">削除</button></div></div></div>`).join(""):`<div class="empty">${adminVideoQuery?"検索結果がありません。":"動画はまだ登録されていません。"}</div>`}
+    <div class="admin-pagination"><button class="btn secondary small" id="admin-video-prev" ${adminVideoPage<=1?"disabled":""}>前へ</button><span>${adminVideoPage} / ${pageCount} ページ</span><button class="btn secondary small" id="admin-video-next" ${adminVideoPage>=pageCount?"disabled":""}>次へ</button></div>`;
+  target.querySelector("#admin-video-prev").onclick=()=>{adminVideoPage--;renderAdminVideoList()};
+  target.querySelector("#admin-video-next").onclick=()=>{adminVideoPage++;renderAdminVideoList()};
+  target.querySelectorAll("[data-edit-video]").forEach(b=>b.onclick=()=>{editingVideo=videos.find(v=>v.id===b.dataset.editVideo);videoDraft=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
+  target.querySelectorAll("[data-copy-video]").forEach(b=>b.onclick=()=>{const source=videos.find(v=>v.id===b.dataset.copyVideo);if(!source)return;editingVideo=null;videoDraft={...source,performers:[...(source.performers||[])],date:""};renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
+  target.querySelectorAll("[data-delete-video]").forEach(b=>b.onclick=async()=>{if(confirm("この動画を削除しますか？")){const {error}=await sb.from("videos").delete().eq("id",b.dataset.deleteVideo);if(error)alert(error.message);else{await refresh();renderAdmin()}}});
+}
 function renderAdmin(){
   setNav(true);
   if(!isAdmin()){
@@ -232,25 +262,30 @@ function renderAdmin(){
     };
     return;
   }
+  const formVideo=editingVideo||videoDraft;
   app.innerHTML=`<div class="admin-shell"><div class="hero"><div><div class="eyebrow">PRIVATE MANAGEMENT</div><h1 style="font-size:38px">管理画面</h1><p>${esc(currentUser.email)} でログイン中</p></div><button class="btn secondary small" id="logout">ログアウト</button></div>
   <div class="notice">ここで追加・編集した内容は公開リストに反映されます。動画ファイル自体は登録せず、所持情報のみを管理します。</div>
   <div class="toolbar"><strong>動画管理</strong><button class="btn" id="add-video">＋ 動画を追加</button></div>
-  <section class="panel" id="video-editor"><h2>${editingVideo?"動画を編集":"動画を登録"}</h2><form id="video-form">
-    <div class="field"><label>動画タイトル *</label><input name="title" required value="${esc(editingVideo?.title||"")}" placeholder="例：メンバーからのメッセージ"></div>
-    <div class="field"><label>タイトルの読み（名前順用・任意）</label><input name="title_kana" value="${esc(editingVideo?.title_kana||"")}" placeholder="例：めんばーからのめっせーじ"><small class="field-help">漢字を含むタイトルを正確な読み順にしたい場合に、ひらがなで入力してください。</small></div>
-    <div class="field"><label>出演者（複数選択可・タップして選択）</label><div class="performer-options">${performers.map(x=>`<label class="performer-choice"><input type="checkbox" name="performers" value="${esc(x)}" ${(editingVideo?.performers||[]).includes(x)?"checked":""}><span>${esc(x)}</span></label>`).join("")}<button type="button" id="show-other-performer" class="performer-choice other-choice">＋ 他の人</button></div><div id="other-performer-field" class="other-performer-editor ${editingVideo?.other_performers?"":"hidden"}"><label>追加する出演者名</label><div class="add-other-row"><input id="other-performer-input" placeholder="名前を1人ずつ入力"><button type="button" class="btn secondary" id="add-other-performer">追加</button></div><div id="other-performer-tags" class="other-performer-tags"></div><input type="hidden" name="other_performers" id="other-performers-value" value="${esc(splitOtherPerformers(editingVideo?.other_performers).join("\n"))}"></div></div>
-    <div class="form-grid"><div class="field"><label>カテゴリ *</label><select name="category_id" required><option value="">カテゴリを選択</option>${categoryOptions(editingVideo?.category_id||"")}</select></div><div class="field"><label>動画の日付（投稿日・公開日）</label><input name="date" type="date" value="${esc(editingVideo?.date||"")}"></div></div>
-    <div class="form-grid"><div class="field"><label>画質</label><select name="quality"><option value="">未設定</option>${["1080p","720p","480p","360p","音声のみ","その他"].map(x=>`<option ${editingVideo?.quality===x?"selected":""}>${x}</option>`).join("")}</select></div><div class="field"><label>備考（複数行入力可）</label><textarea name="memo" rows="4" placeholder="必要に応じて入力">${esc(editingVideo?.memo||"")}</textarea></div></div>
-    <div class="inline-actions"><button class="btn" type="submit">${editingVideo?"変更を保存":"登録する"}</button><button class="btn secondary" type="button" id="cancel-video">クリア</button></div><div id="video-message"></div>
+  <section class="panel" id="video-editor"><h2>${editingVideo?"動画を編集":videoDraft?"内容を引き継いで新規登録":"動画を登録"}</h2>${videoDraft?`<p class="copy-draft-note">過去の登録内容を引き継いでいます。日付などを変更して「登録を追加」できます。</p>`:""}<form id="video-form">
+    <div class="field"><label>動画タイトル *</label><input name="title" required value="${esc(formVideo?.title||"")}" placeholder="例：メンバーからのメッセージ"></div>
+    <div class="field"><label>タイトルの読み（名前順用・任意）</label><input name="title_kana" value="${esc(formVideo?.title_kana||"")}" placeholder="例：めんばーからのめっせーじ"><small class="field-help">漢字を含むタイトルを正確な読み順にしたい場合に、ひらがなで入力してください。</small></div>
+    <div class="field"><label>出演者（複数選択可・タップして選択）</label><div class="performer-options">${performers.map(x=>`<label class="performer-choice"><input type="checkbox" name="performers" value="${esc(x)}" ${(formVideo?.performers||[]).includes(x)?"checked":""}><span>${esc(x)}</span></label>`).join("")}<button type="button" id="show-other-performer" class="performer-choice other-choice">＋ 他の人</button></div><div id="other-performer-field" class="other-performer-editor ${formVideo?.other_performers?"":"hidden"}"><label>追加する出演者名</label><div class="add-other-row"><input id="other-performer-input" placeholder="名前を1人ずつ入力"><button type="button" class="btn secondary" id="add-other-performer">追加</button></div><div id="other-performer-tags" class="other-performer-tags"></div><input type="hidden" name="other_performers" id="other-performers-value" value="${esc(splitOtherPerformers(formVideo?.other_performers).join("\n"))}"></div></div>
+    <div class="form-grid"><div class="field"><label>カテゴリ *</label><select name="category_id" required><option value="">カテゴリを選択</option>${categoryOptions(formVideo?.category_id||"")}</select></div><div class="field"><label>動画の日付（投稿日・公開日）</label><input name="date" type="date" value="${esc(formVideo?.date||"")}"></div></div>
+    <div class="form-grid"><div class="field"><label>画質</label><select name="quality"><option value="">未設定</option>${["1080p","720p","480p","360p","音声のみ","その他"].map(x=>`<option ${formVideo?.quality===x?"selected":""}>${x}</option>`).join("")}</select></div><div class="field"><label>備考（複数行入力可）</label><textarea name="memo" rows="4" placeholder="必要に応じて入力">${esc(formVideo?.memo||"")}</textarea></div></div>
+    <div class="inline-actions"><button class="btn" type="submit">${editingVideo?"変更を保存":videoDraft?"登録を追加":"登録する"}</button>${editingVideo?`<button class="btn secondary" type="button" id="copy-as-new">この内容をもとに新規登録</button>`:""}<button class="btn secondary" type="button" id="cancel-video">クリア</button></div><div id="video-message"></div>
   </form></section>
   ${renderDetailTableEditor()}
   <div class="toolbar"><strong>カテゴリ管理</strong><button class="btn" id="add-category">＋ カテゴリを追加</button></div>
   <section class="panel" id="category-editor"><h2>${editingCategory?"カテゴリを編集":"カテゴリを追加"}</h2><form id="category-form"><div class="field"><label>カテゴリ名 *</label><input name="name" required value="${esc(editingCategory?.name||"")}" placeholder="例：FC動画"></div><div class="field"><label>親カテゴリ（空欄なら最上位）</label><select name="parent_id"><option value="">最上位カテゴリ</option>${categoryOptions(editingCategory?.parent_id||"")}</select></div><div class="inline-actions"><button class="btn" type="submit">${editingCategory?"変更を保存":"追加する"}</button><button class="btn secondary" type="button" id="cancel-category">クリア</button></div><div id="category-message"></div></form></section>
-  <section class="panel"><h2>登録済み動画（${videos.length}件）</h2>${videos.length?videos.map(v=>`<div class="admin-category"><div class="row"><div><strong>${esc(v.title)}</strong><br><small>${esc(categoryPath(v.category_id))} ${v.date?" · "+dateLabel(v.date):""} ${v.quality?" · "+esc(v.quality):""} ${videoPerformerNames(v).length?" · 出演："+videoPerformerNames(v).map(esc).join("・"):""}</small></div><div class="inline-actions"><button class="btn secondary small" data-edit-video="${v.id}">編集</button><button class="btn danger small" data-delete-video="${v.id}">削除</button></div></div></div>`).join(""):`<div class="empty">動画はまだ登録されていません。</div>`}</section>
+  <section class="panel"><h2>登録した動画（${videos.length}件）</h2><div class="admin-video-tools"><input id="admin-video-search" type="search" value="${esc(adminVideoQuery)}" placeholder="タイトル・出演者・カテゴリ・備考で検索"><span class="admin-video-count" id="admin-video-count"></span></div><div id="admin-video-list"></div></section>
   <section class="panel"><h2>カテゴリ構成</h2>${renderAdminCategories(null)}</section></div>`;
+  renderAdminVideoList();
+  document.querySelector("#admin-video-search").addEventListener("input",e=>{adminVideoQuery=e.target.value;adminVideoPage=1;renderAdminVideoList()});
   document.querySelector("#logout").onclick=async()=>{await sb.auth.signOut();currentUser=null;editingVideo=null;editingCategory=null;location.hash="#/admin";renderAdmin()};
-  document.querySelector("#add-video").onclick=()=>{editingVideo=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
-  document.querySelector("#cancel-video").onclick=()=>{editingVideo=null;renderAdmin()};
+  document.querySelector("#add-video").onclick=()=>{editingVideo=null;videoDraft=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
+  document.querySelector("#cancel-video").onclick=()=>{editingVideo=null;videoDraft=null;renderAdmin()};
+  const copyAsNew=document.querySelector("#copy-as-new");
+  if(copyAsNew)copyAsNew.onclick=()=>{if(!editingVideo)return;videoDraft={...editingVideo,performers:[...(editingVideo.performers||[])],date:""};editingVideo=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#add-category").onclick=()=>{editingCategory=null;renderAdmin();document.querySelector("#category-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#cancel-category").onclick=()=>{editingCategory=null;renderAdmin()};
   document.querySelector("#video-form").onsubmit=saveVideo;
@@ -275,8 +310,6 @@ function renderAdmin(){
   document.querySelector("#add-other-performer").onclick=addOther;
   otherInput.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addOther()}});
   document.querySelector("#category-form").onsubmit=saveCategory;
-  document.querySelectorAll("[data-edit-video]").forEach(b=>b.onclick=()=>{editingVideo=videos.find(v=>v.id===b.dataset.editVideo);renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
-  document.querySelectorAll("[data-delete-video]").forEach(b=>b.onclick=async()=>{if(confirm("この動画を削除しますか？")){const {error}=await sb.from("videos").delete().eq("id",b.dataset.deleteVideo);if(error)alert(error.message);else{await refresh();renderAdmin()}}});
   document.querySelectorAll("[data-edit-category]").forEach(b=>b.onclick=()=>{editingCategory=categories.find(c=>c.id===b.dataset.editCategory);renderAdmin();document.querySelector("#category-editor").scrollIntoView({behavior:"smooth"})});
   document.querySelectorAll("[data-move-category]").forEach(b=>b.onclick=()=>moveCategory(b.dataset.moveCategory, Number(b.dataset.direction)));
   document.querySelectorAll("[data-delete-category]").forEach(b=>b.onclick=async()=>{const id=b.dataset.deleteCategory;if(countVideos(id)||childrenOf(id).length){alert("動画またはサブカテゴリがあるカテゴリは削除できません。先に中身を移動・削除してください。");return;}if(confirm("このカテゴリを削除しますか？")){const {error}=await sb.from("categories").delete().eq("id",id);if(error)alert(error.message);else{await refresh();renderAdmin()}}});
@@ -302,6 +335,7 @@ async function moveCategory(id,direction){
 }
 async function saveVideo(e){
   e.preventDefault();const f=new FormData(e.currentTarget);
+  const wasCopy=!!videoDraft&&!editingVideo;
   const row={title:f.get("title").trim(),title_kana:f.get("title_kana").trim()||null,category_id:f.get("category_id"),date:f.get("date")||null,memo:f.get("memo").trim(),quality:f.get("quality")||null,performers:f.getAll("performers"),other_performers:(f.get("other_performers")||"").trim()||null};
   const result=editingVideo
     ? await sb.from("videos").update(row).eq("id",editingVideo.id).select().single()
@@ -310,8 +344,13 @@ async function saveVideo(e){
   const msg=document.querySelector("#video-message");
   if(error){msg.className="error";msg.textContent=error.message;return;}
   await refresh();
-  editingVideo=videos.find(v=>v.id===data.id)||data;
+  editingVideo=null;
+  // 複製登録後は内容を残し、日付だけ空欄にして次回分を続けて登録できるようにする
+  videoDraft=wasCopy?{...data,date:""}:null;
+  adminVideoPage=1;
   renderAdmin();
+  const notice=document.createElement("p");notice.className="success";notice.textContent=wasCopy?"登録を追加しました。次回分も続けて登録できます。":"変更を保存しました。";
+  document.querySelector("#video-form")?.appendChild(notice);
 }
 async function saveCategory(e){
   e.preventDefault();const f=new FormData(e.currentTarget);const name=f.get("name").trim();const parent=f.get("parent_id")||null;
@@ -327,7 +366,7 @@ async function saveCategory(e){
 }
 async function refresh(){await loadData();currentUser=(await sb.auth.getUser()).data.user}
 async function route(){
-  try{await refresh();const p=path();if(p[0]==="admin"){editingVideo=null;editingCategory=null;renderAdmin()}else if(p[0]==="category"&&p[1])renderCategory(p[1]);else renderHome()}
+  try{await refresh();const p=path();if(p[0]==="admin"){editingVideo=null;videoDraft=null;editingCategory=null;adminVideoQuery="";adminVideoPage=1;renderAdmin()}else if(p[0]==="category"&&p[1])renderCategory(p[1]);else renderHome()}
   catch(e){app.innerHTML=`<div class="panel"><h2>接続設定を確認してください</h2><p class="error">${esc(e.message)}</p><p style="font-size:12px;color:#777">config.js と Supabase のテーブル・公開設定を確認してください。詳しくは同梱の README を参照してください。</p></div>`}
 }
 sb.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null});
