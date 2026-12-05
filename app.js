@@ -9,7 +9,7 @@ let videos = [];
 let detailTables = [];
 let editingVideo = null;
 let editingCategory = null;
-let videoSort = "date-desc";
+let videoSort = "date-asc";
 let performerFilters = [];
 const performers = ["SixTONES", "ジェシー", "京本大我", "松村北斗", "髙地優吾", "森本慎太郎", "田中樹"];
 const jaCollator = new Intl.Collator("ja", { numeric: true, sensitivity: "base" });
@@ -85,7 +85,7 @@ function renderPerformerFilters(list){
   return `<div class="performer-filter-area"><span class="filter-caption">出演者で絞り込み（複数選択可）</span><div class="performer-filter-buttons">${options.map(name=>`<button type="button" class="performer-chip ${performerFilters.includes(name)?"selected":""}" data-performer-filter="${esc(name)}" aria-pressed="${performerFilters.includes(name)}">${esc(name)}</button>`).join("")}</div>${performerFilters.length?`<button type="button" class="clear-performer-filter" id="clear-performer-filter">選択をクリア</button>`:""}</div>`;
 }
 function renderVideoControls(list){
-  const sortBy=videoSort.split("-")[0], sortOrder=videoSort.split("-")[1]||"desc";
+  const sortBy=videoSort.split("-")[0], sortOrder=videoSort.split("-")[1]||"asc";
   return `<div class="video-controls"><label>並べ替え <select id="video-sort-by">
     <option value="date" ${sortBy==="date"?"selected":""}>日付</option>
     <option value="title" ${sortBy==="title"?"selected":""}>名前</option>
@@ -99,7 +99,11 @@ function renderVideos(list){
   const controls=renderVideoControls(list);
   if(!filtered.length)return `${controls}<div class="empty">該当する動画はまだ登録されていません。</div>`;
   const sorted=sortVideos(filtered);
-  return `${controls}<div class="video-list">${sorted.map(v=>`<article class="video-row video-row-clickable" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)}の詳細を表示"><div><div class="video-title">${esc(v.title)}</div><div class="video-sub">${v.date?`<span>${dateLabel(v.date)}</span>`:""}<span>${esc(categoryPath(v.category_id))}</span>${videoPerformerNames(v).length?`<span>出演：${videoPerformerNames(v).map(esc).join("・")}</span>`:""}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`).join("")}</div>`;
+  return `${controls}<div class="video-list">${sorted.map(v=>{
+    const tableCount=detailTables.filter(t=>t.video_id===v.id).length;
+    const hasTables=tableCount>0;
+    return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":"video-row-single"}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${hasTables?"▤":"▶"}</span><div class="video-title">${esc(v.title)}</div><span class="video-kind-label">${hasTables?`一覧あり · ${tableCount}表`:"動画"}</span></div><div class="video-sub">${v.date?`<span>${dateLabel(v.date)}</span>`:""}<span>${esc(categoryPath(v.category_id))}</span>${videoPerformerNames(v).length?`<span>出演：${videoPerformerNames(v).map(esc).join("・")}</span>`:""}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
+  }).join("")}</div>`;
 }
 function bindVideoControls(list, container){
   const sortBy=container.querySelector("#video-sort-by");
@@ -209,9 +213,10 @@ function renderCategory(id){
   app.innerHTML=`<div class="category-navigation"><a class="back-link" href="${c.parent_id?`#/category/${c.parent_id}`:"#/"}">← 1つ戻る</a><a class="top-link" href="#/">↑ トップへ戻る</a></div>
     <div class="hero"><div><nav class="crumbs" aria-label="フォルダ階層"><a href="#/">SixTONES</a>${chain.map((x,index)=>`<span class="crumb-separator">›</span>${index===chain.length-1?`<span class="current-crumb" aria-current="page">${esc(x.name)}</span>`:`<a href="#/category/${x.id}">${esc(x.name)}</a>`}`).join("")}</nav><div class="eyebrow">CATEGORY</div><h1>${esc(c.name)}</h1></div><div class="count">${countVideos(id)} VIDEOS</div></div>
     ${childrenOf(id).length?`<p class="section-label">SUBCATEGORIES</p>${sub}`:""}
-    ${own.length?`<p class="section-label" style="margin-top:32px">VIDEOS · ${own.length}</p>${renderVideos(own)}`:""}
+    ${own.length?`<p class="section-label" style="margin-top:32px">VIDEOS · ${own.length}</p><div id="category-video-results">${renderVideos(own)}</div>`:""}
     ${!childrenOf(id).length&&!own.length?`<div class="empty">このカテゴリにはまだ登録がありません。</div>`:""}`;
-  bindVideoControls(own,app);
+  const videoResults=app.querySelector("#category-video-results");
+  if(videoResults) bindVideoControls(own,videoResults);
 }
 function renderAdmin(){
   setNav(true);
