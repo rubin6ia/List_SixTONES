@@ -6,6 +6,7 @@ const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let currentUser = null;
 let categories = [];
 let videos = [];
+let detailTables = [];
 let editingVideo = null;
 let editingCategory = null;
 let videoSort = "date-desc";
@@ -22,12 +23,14 @@ const setNav = admin => {
   document.querySelector("#nav-admin").classList.toggle("active", admin);
 };
 async function loadData(){
-  const [c,v] = await Promise.all([
+  const [c,v,t] = await Promise.all([
     sb.from("categories").select("*").order("sort_order").order("name"),
-    sb.from("videos").select("*").order("date",{ascending:false}).order("created_at",{ascending:false})
+    sb.from("videos").select("*").order("date",{ascending:false}).order("created_at",{ascending:false}),
+    sb.from("video_detail_tables").select("*").order("sort_order").order("created_at")
   ]);
   if(c.error || v.error) throw new Error(c.error?.message || v.error?.message);
-  categories=c.data||[]; videos=v.data||[];
+  if(t.error) throw new Error(t.error.message);
+  categories=c.data||[]; videos=v.data||[]; detailTables=t.data||[];
 }
 function childrenOf(parent){
   return categories
@@ -96,7 +99,7 @@ function renderVideos(list){
   const controls=renderVideoControls(list);
   if(!filtered.length)return `${controls}<div class="empty">該当する動画はまだ登録されていません。</div>`;
   const sorted=sortVideos(filtered);
-  return `${controls}<div class="video-list">${sorted.map(v=>`<article class="video-row"><div><div class="video-title">${esc(v.title)}</div><div class="video-sub">${v.date?`<span>${dateLabel(v.date)}</span>`:""}<span>${esc(categoryPath(v.category_id))}</span>${videoPerformerNames(v).length?`<span>出演：${videoPerformerNames(v).map(esc).join("・")}</span>`:""}</div>${v.memo?`<div class="memo">${esc(v.memo)}</div>`:""}</div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`).join("")}</div>`;
+  return `${controls}<div class="video-list">${sorted.map(v=>`<article class="video-row video-row-clickable" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)}の詳細を表示"><div><div class="video-title">${esc(v.title)}</div><div class="video-sub">${v.date?`<span>${dateLabel(v.date)}</span>`:""}<span>${esc(categoryPath(v.category_id))}</span>${videoPerformerNames(v).length?`<span>出演：${videoPerformerNames(v).map(esc).join("・")}</span>`:""}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`).join("")}</div>`;
 }
 function bindVideoControls(list, container){
   const sortBy=container.querySelector("#video-sort-by");
@@ -111,7 +114,77 @@ function bindVideoControls(list, container){
   }));
   const clear=container.querySelector("#clear-performer-filter");
   if(clear) clear.addEventListener("click",()=>{performerFilters=[];container.innerHTML=renderVideos(list);bindVideoControls(list,container)});
+  container.querySelectorAll("[data-video-detail]").forEach(row=>{
+    row.addEventListener("click",()=>openVideoDetail(row.dataset.videoDetail));
+    row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openVideoDetail(row.dataset.videoDetail)}});
+  });
 }
+
+function detailRowsText(rows){
+  return (Array.isArray(rows)?rows:[]).map(row=>(Array.isArray(row)?row:[]).join(" | ")).join("\n");
+}
+function parseDetailRows(text, columnCount){
+  return String(text||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean)
+    .map(line=>line.split("|").map(cell=>cell.trim()).slice(0,columnCount));
+}
+function renderDetailTable(table){
+  const columns=Array.isArray(table.columns)?table.columns:[];
+  const rows=Array.isArray(table.rows)?table.rows:[];
+  if(!columns.length)return "";
+  return `<section class="detail-table-section"><h3>${esc(table.title||"収録内容")}</h3><div class="detail-table-scroll"><table class="detail-data-table"><thead><tr>${columns.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.map(row=>`<tr>${columns.map((_,i)=>`<td>${esc((row||[])[i]||"")}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${columns.length}" class="detail-table-empty">登録内容はありません</td></tr>`}</tbody></table></div></section>`;
+}
+function openVideoDetail(id){
+  const video=videos.find(v=>v.id===id);
+  if(!video)return;
+  const tables=detailTables.filter(t=>t.video_id===id).sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0));
+  const overlay=document.createElement("div");
+  overlay.className="video-detail-overlay";
+  overlay.innerHTML=`<section class="video-detail-dialog" role="dialog" aria-modal="true" aria-label="${esc(video.title)}の詳細">
+    <div class="video-detail-header"><div><div class="eyebrow">VIDEO DETAILS</div><h2>${esc(video.title)}</h2></div><button type="button" class="detail-close" aria-label="閉じる">×</button></div>
+    <div class="video-detail-meta">${video.date?`<span>${dateLabel(video.date)}</span>`:""}${video.quality?`<span>${esc(video.quality)}</span>`:""}${videoPerformerNames(video).length?`<span>出演：${videoPerformerNames(video).map(esc).join("・")}</span>`:""}</div>
+    ${video.memo?`<section class="detail-memo"><h3>備考</h3><p>${esc(video.memo).replace(/\r?\n/g,"<br>")}</p></section>`:""}
+    ${tables.map(renderDetailTable).join("")}
+    ${!video.memo&&!tables.length?`<p class="detail-no-extra">詳細情報はまだ登録されていません。</p>`:""}
+  </section>`;
+  const close=()=>overlay.remove();
+  overlay.addEventListener("click",e=>{if(e.target===overlay)close()});
+  overlay.querySelector(".detail-close").addEventListener("click",close);
+  document.addEventListener("keydown",function escClose(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",escClose)}});
+  document.body.appendChild(overlay);
+}
+function renderDetailTableEditor(){
+  if(!editingVideo?.id)return "";
+  const tables=detailTables.filter(t=>t.video_id===editingVideo.id);
+  return `<section class="panel detail-admin-panel"><h2>詳細画面の表</h2><p class="field-help">この動画に紐づく表を追加できます。列名はカンマ区切り、行は1行ずつ入力し、各セルを「 | 」で区切ってください。</p>
+    ${tables.map(t=>`<form class="detail-table-form detail-table-existing" data-detail-table-id="${t.id}">
+      <div class="field"><label>表の名前</label><input name="table_title" required value="${esc(t.title||"")}"></div>
+      <div class="field"><label>列名（カンマ区切り）</label><input name="table_columns" required value="${esc((t.columns||[]).join(", "))}"></div>
+      <div class="field"><label>内容（1行に1件、セルは | で区切る）</label><textarea name="table_rows" rows="4" placeholder="第1話 | タイトル">${esc(detailRowsText(t.rows))}</textarea></div>
+      <div class="inline-actions"><button class="btn" type="submit">表を保存</button><button class="btn danger small" type="button" data-delete-detail-table="${t.id}">表を削除</button></div>
+    </form>`).join("")}
+    <form class="detail-table-form detail-table-new" id="new-detail-table-form">
+      <h3>＋ 表を追加</h3>
+      <div class="field"><label>表の名前</label><input name="table_title" required placeholder="例：本編・特典映像・関連バラエティ"></div>
+      <div class="field"><label>列名（カンマ区切り）</label><input name="table_columns" required value="項目, タイトル" placeholder="例：話数, タイトル"></div>
+      <div class="field"><label>内容（1行に1件、セルは | で区切る）</label><textarea name="table_rows" rows="3" placeholder="第1話 | 出会い&#10;第2話 | 秘密"></textarea></div>
+      <button class="btn" type="submit">この表を追加</button>
+    </form>
+  </section>`;
+}
+async function saveDetailTableForm(form, tableId=null){
+  const f=new FormData(form);
+  const title=String(f.get("table_title")||"").trim();
+  const columns=String(f.get("table_columns")||"").split(",").map(x=>x.trim()).filter(Boolean);
+  if(!title||!columns.length){alert("表の名前と列名を入力してください。");return;}
+  const rows=parseDetailRows(f.get("table_rows"),columns.length);
+  const payload={video_id:editingVideo.id,title,columns,rows};
+  const result=tableId
+    ? await sb.from("video_detail_tables").update(payload).eq("id",tableId)
+    : await sb.from("video_detail_tables").insert(payload);
+  if(result.error){alert("表を保存できませんでした："+result.error.message);return;}
+  await refresh();renderAdmin();
+}
+
 function renderHome(){
   setNav(false);
   app.innerHTML=`<section class="hero"><div><div class="eyebrow">PERSONAL VIDEO COLLECTION</div><h1>SixTONES</h1><p>動画所持リスト</p></div><div class="count">${videos.length} VIDEOS</div></section>
@@ -162,9 +235,10 @@ function renderAdmin(){
     <div class="field"><label>タイトルの読み（名前順用・任意）</label><input name="title_kana" value="${esc(editingVideo?.title_kana||"")}" placeholder="例：めんばーからのめっせーじ"><small class="field-help">漢字を含むタイトルを正確な読み順にしたい場合に、ひらがなで入力してください。</small></div>
     <div class="field"><label>出演者（複数選択可・タップして選択）</label><div class="performer-options">${performers.map(x=>`<label class="performer-choice"><input type="checkbox" name="performers" value="${esc(x)}" ${(editingVideo?.performers||[]).includes(x)?"checked":""}><span>${esc(x)}</span></label>`).join("")}<button type="button" id="show-other-performer" class="performer-choice other-choice">＋ 他の人</button></div><div id="other-performer-field" class="other-performer-editor ${editingVideo?.other_performers?"":"hidden"}"><label>追加する出演者名</label><div class="add-other-row"><input id="other-performer-input" placeholder="名前を1人ずつ入力"><button type="button" class="btn secondary" id="add-other-performer">追加</button></div><div id="other-performer-tags" class="other-performer-tags"></div><input type="hidden" name="other_performers" id="other-performers-value" value="${esc(splitOtherPerformers(editingVideo?.other_performers).join("\n"))}"></div></div>
     <div class="form-grid"><div class="field"><label>カテゴリ *</label><select name="category_id" required><option value="">カテゴリを選択</option>${categoryOptions(editingVideo?.category_id||"")}</select></div><div class="field"><label>動画の日付（投稿日・公開日）</label><input name="date" type="date" value="${esc(editingVideo?.date||"")}"></div></div>
-    <div class="form-grid"><div class="field"><label>画質</label><select name="quality"><option value="">未設定</option>${["1080p","720p","480p","360p","音声のみ","その他"].map(x=>`<option ${editingVideo?.quality===x?"selected":""}>${x}</option>`).join("")}</select></div><div class="field"><label>備考</label><input name="memo" value="${esc(editingVideo?.memo||"")}" placeholder="必要に応じて入力"></div></div>
+    <div class="form-grid"><div class="field"><label>画質</label><select name="quality"><option value="">未設定</option>${["1080p","720p","480p","360p","音声のみ","その他"].map(x=>`<option ${editingVideo?.quality===x?"selected":""}>${x}</option>`).join("")}</select></div><div class="field"><label>備考（複数行入力可）</label><textarea name="memo" rows="4" placeholder="必要に応じて入力">${esc(editingVideo?.memo||"")}</textarea></div></div>
     <div class="inline-actions"><button class="btn" type="submit">${editingVideo?"変更を保存":"登録する"}</button><button class="btn secondary" type="button" id="cancel-video">クリア</button></div><div id="video-message"></div>
   </form></section>
+  ${renderDetailTableEditor()}
   <div class="toolbar"><strong>カテゴリ管理</strong><button class="btn" id="add-category">＋ カテゴリを追加</button></div>
   <section class="panel" id="category-editor"><h2>${editingCategory?"カテゴリを編集":"カテゴリを追加"}</h2><form id="category-form"><div class="field"><label>カテゴリ名 *</label><input name="name" required value="${esc(editingCategory?.name||"")}" placeholder="例：FC動画"></div><div class="field"><label>親カテゴリ（空欄なら最上位）</label><select name="parent_id"><option value="">最上位カテゴリ</option>${categoryOptions(editingCategory?.parent_id||"")}</select></div><div class="inline-actions"><button class="btn" type="submit">${editingCategory?"変更を保存":"追加する"}</button><button class="btn secondary" type="button" id="cancel-category">クリア</button></div><div id="category-message"></div></form></section>
   <section class="panel"><h2>登録済み動画（${videos.length}件）</h2>${videos.length?videos.map(v=>`<div class="admin-category"><div class="row"><div><strong>${esc(v.title)}</strong><br><small>${esc(categoryPath(v.category_id))} ${v.date?" · "+dateLabel(v.date):""} ${v.quality?" · "+esc(v.quality):""} ${videoPerformerNames(v).length?" · 出演："+videoPerformerNames(v).map(esc).join("・"):""}</small></div><div class="inline-actions"><button class="btn secondary small" data-edit-video="${v.id}">編集</button><button class="btn danger small" data-delete-video="${v.id}">削除</button></div></div></div>`).join(""):`<div class="empty">動画はまだ登録されていません。</div>`}</section>
@@ -175,6 +249,15 @@ function renderAdmin(){
   document.querySelector("#add-category").onclick=()=>{editingCategory=null;renderAdmin();document.querySelector("#category-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#cancel-category").onclick=()=>{editingCategory=null;renderAdmin()};
   document.querySelector("#video-form").onsubmit=saveVideo;
+  document.querySelectorAll(".detail-table-form").forEach(form=>form.addEventListener("submit",e=>{
+    e.preventDefault();saveDetailTableForm(form,form.dataset.detailTableId||null);
+  }));
+  document.querySelectorAll("[data-delete-detail-table]").forEach(button=>button.onclick=async()=>{
+    if(!confirm("この表を削除しますか？"))return;
+    const {error}=await sb.from("video_detail_tables").delete().eq("id",button.dataset.deleteDetailTable);
+    if(error){alert("表を削除できませんでした："+error.message);return;}
+    await refresh();renderAdmin();
+  });
   const otherField=document.querySelector("#other-performer-field");
   const otherInput=document.querySelector("#other-performer-input");
   const otherValue=document.querySelector("#other-performers-value");
@@ -215,11 +298,15 @@ async function moveCategory(id,direction){
 async function saveVideo(e){
   e.preventDefault();const f=new FormData(e.currentTarget);
   const row={title:f.get("title").trim(),title_kana:f.get("title_kana").trim()||null,category_id:f.get("category_id"),date:f.get("date")||null,memo:f.get("memo").trim(),quality:f.get("quality")||null,performers:f.getAll("performers"),other_performers:(f.get("other_performers")||"").trim()||null};
-  const query=editingVideo?sb.from("videos").update(row).eq("id",editingVideo.id):sb.from("videos").insert(row);
-  const {error}=await query;
+  const result=editingVideo
+    ? await sb.from("videos").update(row).eq("id",editingVideo.id).select().single()
+    : await sb.from("videos").insert(row).select().single();
+  const {data,error}=result;
   const msg=document.querySelector("#video-message");
   if(error){msg.className="error";msg.textContent=error.message;return;}
-  editingVideo=null;await refresh();renderAdmin();
+  await refresh();
+  editingVideo=videos.find(v=>v.id===data.id)||data;
+  renderAdmin();
 }
 async function saveCategory(e){
   e.preventDefault();const f=new FormData(e.currentTarget);const name=f.get("name").trim();const parent=f.get("parent_id")||null;
