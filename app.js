@@ -109,7 +109,7 @@ function renderVideos(list){
     const audioOnly=v.quality==="音声のみ";
     const kindIcon=audioOnly?"♫":hasTables?"▤":"▶";
     const kindLabel=hasTables?`一覧あり · ${tableCount}表`:audioOnly?"音声":"動画";
-    return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":"video-row-single"} ${audioOnly?"video-row-audio":""}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":audioOnly?"音声の詳細を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${kindIcon}</span><div class="video-title">${esc(v.title)}</div><span class="video-kind-label">${kindLabel}</span>${hasTables&&audioOnly?`<span class="audio-kind-label">音声</span>`:""}</div><div class="video-sub">${v.date?`<span>${dateLabel(v.date)}</span>`:""}<span>${esc(categoryPath(v.category_id))}</span>${videoPerformerNames(v).length?`<span>出演：${videoPerformerNames(v).map(esc).join("・")}</span>`:""}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
+    return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":audioOnly?"video-row-single video-row-audio":"video-row-single video-row-video"}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":audioOnly?"音声の詳細を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${kindIcon}</span><div class="video-title">${esc(v.title)}</div><span class="video-kind-label">${kindLabel}</span>${hasTables&&audioOnly?`<span class="audio-kind-label">音声</span>`:""}</div><div class="video-sub">${v.date?`<span>${dateLabel(v.date)}</span>`:""}<span>${esc(categoryPath(v.category_id))}</span>${videoPerformerNames(v).length?`<span>出演：${videoPerformerNames(v).map(esc).join("・")}</span>`:""}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
   }).join("")}</div>`;
 }
 function bindVideoControls(list, container){
@@ -220,10 +220,21 @@ function renderCategory(id){
   app.innerHTML=`<div class="category-navigation"><a class="back-link" href="${c.parent_id?`#/category/${c.parent_id}`:"#/"}">← 1つ戻る</a><a class="top-link" href="#/">↑ トップへ戻る</a></div>
     <div class="hero"><div><nav class="crumbs" aria-label="フォルダ階層"><a href="#/">SixTONES</a>${chain.map((x,index)=>`<span class="crumb-separator">›</span>${index===chain.length-1?`<span class="current-crumb" aria-current="page">${esc(x.name)}</span>`:`<a href="#/category/${x.id}">${esc(x.name)}</a>`}`).join("")}</nav><div class="eyebrow">CATEGORY</div><h1>${esc(c.name)}</h1></div><div class="count">${countVideos(id)} VIDEOS</div></div>
     ${childrenOf(id).length?`<p class="section-label">SUBCATEGORIES</p>${sub}`:""}
-    ${own.length?`<p class="section-label" style="margin-top:32px">VIDEOS · ${own.length}</p><div id="category-video-results">${renderVideos(own)}</div>`:""}
+    ${own.length?`${c.name==="SixTONESのオールナイトニッポンサタデースペシャル"?`<div class="search-wrap category-radio-search"><input id="radio-episode-search" type="search" placeholder="放送回の話題・キーワード・日付で検索"></div>`:""}<p class="section-label" style="margin-top:32px">VIDEOS · <span id="category-video-count">${own.length}</span></p><div id="category-video-results">${renderVideos(own)}</div>`:""}
     ${!childrenOf(id).length&&!own.length?`<div class="empty">このカテゴリにはまだ登録がありません。</div>`:""}`;
   const videoResults=app.querySelector("#category-video-results");
   if(videoResults) bindVideoControls(own,videoResults);
+  const radioSearch=app.querySelector("#radio-episode-search");
+  if(radioSearch&&videoResults){
+    radioSearch.addEventListener("input",e=>{
+      const q=e.target.value.trim().toLocaleLowerCase("ja");
+      const matched=q?own.filter(v=>[v.title,v.title_kana,v.memo,v.date,v.quality,...videoPerformerNames(v)].join(" ").toLocaleLowerCase("ja").includes(q)):own;
+      const count=app.querySelector("#category-video-count");
+      if(count)count.textContent=matched.length;
+      videoResults.innerHTML=renderVideos(matched);
+      bindVideoControls(matched,videoResults);
+    });
+  }
 }
 function adminVideoMatches(v, query){
   const q=String(query||"").trim().toLocaleLowerCase("ja");
@@ -245,7 +256,7 @@ function renderAdminVideoList(){
   target.querySelector("#admin-video-prev").onclick=()=>{adminVideoPage--;renderAdminVideoList()};
   target.querySelector("#admin-video-next").onclick=()=>{adminVideoPage++;renderAdminVideoList()};
   target.querySelectorAll("[data-edit-video]").forEach(b=>b.onclick=()=>{editingVideo=videos.find(v=>v.id===b.dataset.editVideo);videoDraft=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
-  target.querySelectorAll("[data-copy-video]").forEach(b=>b.onclick=()=>{const source=videos.find(v=>v.id===b.dataset.copyVideo);if(!source)return;editingVideo=null;videoDraft={...source,performers:[...(source.performers||[])],date:""};renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
+  target.querySelectorAll("[data-copy-video]").forEach(b=>b.onclick=()=>{const source=videos.find(v=>v.id===b.dataset.copyVideo);if(!source)return;editingVideo=null;videoDraft={...source,performers:[...(source.performers||[])],memo:""};renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
   target.querySelectorAll("[data-delete-video]").forEach(b=>b.onclick=async()=>{if(confirm("この動画を削除しますか？")){const {error}=await sb.from("videos").delete().eq("id",b.dataset.deleteVideo);if(error)alert(error.message);else{await refresh();renderAdmin()}}});
 }
 function renderAdmin(){
@@ -266,7 +277,7 @@ function renderAdmin(){
   app.innerHTML=`<div class="admin-shell"><div class="hero"><div><div class="eyebrow">PRIVATE MANAGEMENT</div><h1 style="font-size:38px">管理画面</h1><p>${esc(currentUser.email)} でログイン中</p></div><button class="btn secondary small" id="logout">ログアウト</button></div>
   <div class="notice">ここで追加・編集した内容は公開リストに反映されます。動画ファイル自体は登録せず、所持情報のみを管理します。</div>
   <div class="toolbar"><strong>動画管理</strong><button class="btn" id="add-video">＋ 動画を追加</button></div>
-  <section class="panel" id="video-editor"><h2>${editingVideo?"動画を編集":videoDraft?"内容を引き継いで新規登録":"動画を登録"}</h2>${videoDraft?`<p class="copy-draft-note">過去の登録内容を引き継いでいます。日付などを変更して「登録を追加」できます。</p>`:""}<form id="video-form">
+  <section class="panel" id="video-editor"><h2>${editingVideo?"動画を編集":videoDraft?"内容を引き継いで新規登録":"動画を登録"}</h2>${videoDraft?`<p class="copy-draft-note">過去の登録内容を引き継いでいます。日付はそのまま、備考は空欄から入力して「登録を追加」できます。</p>`:""}<form id="video-form">
     <div class="field"><label>動画タイトル *</label><input name="title" required value="${esc(formVideo?.title||"")}" placeholder="例：メンバーからのメッセージ"></div>
     <div class="field"><label>タイトルの読み（名前順用・任意）</label><input name="title_kana" value="${esc(formVideo?.title_kana||"")}" placeholder="例：めんばーからのめっせーじ"><small class="field-help">漢字を含むタイトルを正確な読み順にしたい場合に、ひらがなで入力してください。</small></div>
     <div class="field"><label>出演者（複数選択可・タップして選択）</label><div class="performer-options">${performers.map(x=>`<label class="performer-choice"><input type="checkbox" name="performers" value="${esc(x)}" ${(formVideo?.performers||[]).includes(x)?"checked":""}><span>${esc(x)}</span></label>`).join("")}<button type="button" id="show-other-performer" class="performer-choice other-choice">＋ 他の人</button></div><div id="other-performer-field" class="other-performer-editor ${formVideo?.other_performers?"":"hidden"}"><label>追加する出演者名</label><div class="add-other-row"><input id="other-performer-input" placeholder="名前を1人ずつ入力"><button type="button" class="btn secondary" id="add-other-performer">追加</button></div><div id="other-performer-tags" class="other-performer-tags"></div><input type="hidden" name="other_performers" id="other-performers-value" value="${esc(splitOtherPerformers(formVideo?.other_performers).join("\n"))}"></div></div>
@@ -285,7 +296,7 @@ function renderAdmin(){
   document.querySelector("#add-video").onclick=()=>{editingVideo=null;videoDraft=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#cancel-video").onclick=()=>{editingVideo=null;videoDraft=null;renderAdmin()};
   const copyAsNew=document.querySelector("#copy-as-new");
-  if(copyAsNew)copyAsNew.onclick=()=>{if(!editingVideo)return;videoDraft={...editingVideo,performers:[...(editingVideo.performers||[])],date:""};editingVideo=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
+  if(copyAsNew)copyAsNew.onclick=()=>{if(!editingVideo)return;videoDraft={...editingVideo,performers:[...(editingVideo.performers||[])],memo:""};editingVideo=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#add-category").onclick=()=>{editingCategory=null;renderAdmin();document.querySelector("#category-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#cancel-category").onclick=()=>{editingCategory=null;renderAdmin()};
   document.querySelector("#video-form").onsubmit=saveVideo;
@@ -345,8 +356,8 @@ async function saveVideo(e){
   if(error){msg.className="error";msg.textContent=error.message;return;}
   await refresh();
   editingVideo=null;
-  // 複製登録後は内容を残し、日付だけ空欄にして次回分を続けて登録できるようにする
-  videoDraft=wasCopy?{...data,date:""}:null;
+  // 複製登録後は内容と日付を残し、備考だけ空欄にして次回分を続けて登録できるようにする
+  videoDraft=wasCopy?{...data,memo:""}:null;
   adminVideoPage=1;
   renderAdmin();
   const notice=document.createElement("p");notice.className="success";notice.textContent=wasCopy?"登録を追加しました。次回分も続けて登録できます。":"変更を保存しました。";

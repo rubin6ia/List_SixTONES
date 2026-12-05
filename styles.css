@@ -472,3 +472,13 @@
 .video-row-audio .video-kind-icon{color:#80628f}
 .audio-kind-label{display:inline-flex;align-items:center;padding:3px 7px;border:1px solid #e3d9e9;border-radius:2px;color:#80628f;font-size:9px;white-space:nowrap}
 @media(max-width:650px){.admin-video-tools{align-items:stretch;flex-direction:column}.admin-video-count{text-align:right}.admin-pagination{gap:10px}.admin-video-info{width:100%}}
+
+
+/* 通常の動画レコード：ブルー系 */
+.video-list .video-row-video { border-left:3px solid #718ca8; background:#f7faff; padding-left:6px !important; }
+.video-list .video-row-video .video-kind-icon { color:#557797; background:#e3edf6; }
+.video-list .video-row-video .video-kind-label { color:#557797; background:#eaf1f8; }
+.video-list .video-row-video:hover { background:#edf4fb; }
+.category-radio-search { margin:24px 0 18px; }
+.category-radio-search input { width:100%; padding:13px 16px 13px 42px; border:1px solid var(--line); border-radius:3px; background:var(--paper); outline:none; }
+.category-radio-search input:focus { border-color:#9b8879; }
