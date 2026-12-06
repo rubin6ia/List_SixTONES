@@ -496,3 +496,15 @@
   .video-list .video-row-content { flex: 1 1 auto; }
   .video-list .video-performers { font-size: 9px; }
 }
+
+
+/* 管理画面：動画の日付（投稿日・公開日）欄だけフォーム幅に収める */
+#video-form .video-date-field { min-width: 0; }
+#video-form .video-date-field input[type="date"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-inline-size: 0;
+  box-sizing: border-box;
+}
