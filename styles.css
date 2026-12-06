@@ -496,3 +496,33 @@
   .video-list .video-row-content { flex: 1 1 auto; }
   .video-list .video-performers { font-size: 9px; }
 }
+
+
+/* iPhone Safari: prevent automatic focus zoom by keeping form controls at 16px */
+@media (max-width: 650px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+/* Date field: match the width and height of neighboring form controls */
+.field input[type="date"] {
+  display: block; width: 100%; min-width: 0; max-width: 100%;
+  min-height: 43px; box-sizing: border-box; padding: 12px;
+}
+.form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 650px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .field, .field input, .field select, .field textarea { min-width: 0; max-width: 100%; }
+}
+
+/* Keep category cards and records compact when text is long */
+.category-card { height: 84px; min-height: 84px; }
+.category-left > div { min-width: 0; flex: 1 1 auto; }
+.category-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.category-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.video-list .video-title-line { min-width: 0; }
+.video-list .video-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.video-list .video-sub { width: 100%; min-width: 0; flex-wrap: nowrap !important; overflow: hidden; }
+.video-list .video-sub > span:first-child { flex: 0 0 auto; white-space: nowrap; }
+.video-list .video-category-path { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.video-list .video-performers { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 650px) { .category-card { height: 74px; min-height: 74px; } }

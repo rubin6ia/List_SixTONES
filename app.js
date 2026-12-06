@@ -57,7 +57,7 @@ function categoryOptions(selected=""){
 function renderCategoryCards(parent){
   const rows=childrenOf(parent);
   if(!rows.length)return `<div class="empty">このカテゴリにはサブカテゴリがありません。</div>`;
-  return `<div class="category-list">${rows.map(c=>`<a class="category-card" href="#/category/${c.id}"><div class="category-left"><span class="folder-icon">▱</span><div><div class="category-name">${esc(c.name)}</div><div class="category-meta">${countVideos(c.id)} VIDEOS · ${childrenOf(c.id).length} SUBCATEGORIES</div></div></div><span class="arrow">›</span></a>`).join("")}</div>`;
+  return `<div class="category-list">${rows.map(c=>`<a class="category-card" href="#/category/${c.id}"><div class="category-left"><span class="folder-icon">▱</span><div><div class="category-name" title="${esc(c.name)}">${esc(c.name)}</div><div class="category-meta">${countVideos(c.id)} VIDEOS · ${childrenOf(c.id).length} SUBCATEGORIES</div></div></div><span class="arrow">›</span></a>`).join("")}</div>`;
 }
 function splitOtherPerformers(value){
   return String(value || "").split(/[、,\n]/).map(x=>x.trim()).filter(Boolean);
@@ -114,7 +114,7 @@ function renderVideos(list){
     const kindIcon=audioOnly?"♫":hasTables?"▤":"▶";
     const kindLabel=hasTables?`一覧あり · ${tableCount}表`:audioOnly?"音声":"動画";
     const names=videoPerformerNames(v);
-    return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":audioOnly?"video-row-single video-row-audio":"video-row-single video-row-video"}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":audioOnly?"音声の詳細を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${kindIcon}</span><div class="video-title">${esc(v.title)}</div><span class="video-kind-label">${kindLabel}</span>${hasTables&&audioOnly?`<span class="audio-kind-label">音声</span>`:""}</div><div class="video-sub"><span>${v.date?dateLabel(v.date):"日付未登録"}</span><span class="video-category-path">${esc(categoryPath(v.category_id))}</span></div><div class="video-performers">出演：${names.length?names.map(esc).join("・"):"未登録"}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
+    return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":audioOnly?"video-row-single video-row-audio":"video-row-single video-row-video"}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":audioOnly?"音声の詳細を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${kindIcon}</span><div class="video-title" title="${esc(v.title)}">${esc(v.title)}</div><span class="video-kind-label">${kindLabel}</span>${hasTables&&audioOnly?`<span class="audio-kind-label">音声</span>`:""}</div><div class="video-sub"><span>${v.date?dateLabel(v.date):"日付未登録"}</span><span class="video-category-path" title="${esc(categoryPath(v.category_id))}">${esc(categoryPath(v.category_id))}</span></div><div class="video-performers">出演：${names.length?names.map(esc).join("・"):"未登録"}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
   }).join("")}</div>`;
 }
 function bindVideoControls(list, container){
@@ -223,7 +223,7 @@ function renderCategory(id){
   const sub=renderCategoryCards(id);
   const own=videos.filter(v=>v.category_id===id);
   app.innerHTML=`<div class="category-navigation"><a class="back-link" href="${c.parent_id?`#/category/${c.parent_id}`:"#/"}">← 1つ戻る</a><a class="top-link" href="#/">↑ トップへ戻る</a></div>
-    <div class="hero"><div><nav class="crumbs" aria-label="フォルダ階層"><a href="#/">SixTONES</a>${chain.map((x,index)=>`<span class="crumb-separator">›</span>${index===chain.length-1?`<span class="current-crumb" aria-current="page">${esc(x.name)}</span>`:`<a href="#/category/${x.id}">${esc(x.name)}</a>`}`).join("")}</nav><div class="eyebrow">CATEGORY</div><h1>${esc(c.name)}</h1></div><div class="count">${countVideos(id)} VIDEOS</div></div>
+    <div class="hero"><div><nav class="crumbs" aria-label="フォルダ階層"><a href="#/">SixTONES</a>${chain.map((x,index)=>`<span class="crumb-separator">›</span>${index===chain.length-1?`<span class="current-crumb" aria-current="page">${esc(x.name)}</span>`:`<a href="#/category/${x.id}">${esc(x.name)}</a>`}`).join("")}</nav><div class="eyebrow">CATEGORY</div><h1 title="${esc(c.name)}">${esc(c.name)}</h1></div><div class="count">${countVideos(id)} VIDEOS</div></div>
     ${childrenOf(id).length?`<p class="section-label">SUBCATEGORIES</p>${sub}`:""}
     ${own.length?`${c.name==="SixTONESのオールナイトニッポンサタデースペシャル"?`<div class="search-wrap category-radio-search"><input id="radio-episode-search" type="search" placeholder="放送回の話題・キーワードで検索"></div>`:""}<p class="section-label" style="margin-top:32px">VIDEOS · <span id="category-video-count">${own.length}</span></p><div id="category-video-results">${renderVideos(own)}</div>`:""}
     ${!childrenOf(id).length&&!own.length?`<div class="empty">このカテゴリにはまだ登録がありません。</div>`:""}`;
@@ -262,7 +262,34 @@ function renderAdminVideoList(){
   target.querySelector("#admin-video-next").onclick=()=>{adminVideoPage++;renderAdminVideoList()};
   target.querySelectorAll("[data-edit-video]").forEach(b=>b.onclick=()=>{editingVideo=videos.find(v=>v.id===b.dataset.editVideo);videoDraft=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
   target.querySelectorAll("[data-copy-video]").forEach(b=>b.onclick=()=>{const source=videos.find(v=>v.id===b.dataset.copyVideo);if(!source)return;editingVideo=null;videoDraft={...source,performers:[...(source.performers||[])],memo:""};renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
-  target.querySelectorAll("[data-delete-video]").forEach(b=>b.onclick=async()=>{if(confirm("この動画を削除しますか？")){const {error}=await sb.from("videos").delete().eq("id",b.dataset.deleteVideo);if(error)alert(error.message);else{await refresh();renderAdmin()}}});
+  // 削除操作はリストのイベント委譲で処理し、再描画後も確実に反応させる
+  target.onclick=async e=>{
+    const button=e.target.closest("[data-delete-video]");
+    if(!button||!target.contains(button)||button.disabled)return;
+    const id=button.dataset.deleteVideo;
+    const video=videos.find(v=>v.id===id);
+    if(!confirm(`「${video?.title||"この動画"}」を削除しますか？`))return;
+    button.disabled=true;
+    button.textContent="削除中…";
+    try{
+      const {data,error}=await sb.from("videos").delete().eq("id",id).select("id");
+      if(error)throw error;
+      if(!data?.length){
+        alert("削除できませんでした。データベースの削除権限を確認してください。");
+        button.disabled=false;
+        button.textContent="削除";
+        return;
+      }
+      await refresh();
+      const total=document.querySelector("#admin-video-total");
+      if(total)total.textContent=videos.length;
+      renderAdminVideoList();
+    }catch(error){
+      alert("動画を削除できませんでした："+(error?.message||error));
+      button.disabled=false;
+      button.textContent="削除";
+    }
+  };
 }
 function renderAdmin(){
   setNav(true);
@@ -293,7 +320,7 @@ function renderAdmin(){
   ${renderDetailTableEditor()}
   <div class="toolbar"><strong>カテゴリ管理</strong><button class="btn" id="add-category">＋ カテゴリを追加</button></div>
   <section class="panel" id="category-editor"><h2>${editingCategory?"カテゴリを編集":"カテゴリを追加"}</h2><form id="category-form"><div class="field"><label>カテゴリ名 *</label><input name="name" required value="${esc(editingCategory?.name||"")}" placeholder="例：FC動画"></div><div class="field"><label>親カテゴリ（空欄なら最上位）</label><select name="parent_id"><option value="">最上位カテゴリ</option>${categoryOptions(editingCategory?.parent_id||"")}</select></div><div class="inline-actions"><button class="btn" type="submit">${editingCategory?"変更を保存":"追加する"}</button><button class="btn secondary" type="button" id="cancel-category">クリア</button></div><div id="category-message"></div></form></section>
-  <section class="panel"><h2>登録した動画（${videos.length}件）</h2><div class="admin-video-tools"><input id="admin-video-search" type="search" value="${esc(adminVideoQuery)}" placeholder="タイトル・出演者・カテゴリ・備考で検索"><span class="admin-video-count" id="admin-video-count"></span></div><div id="admin-video-list"></div></section>
+  <section class="panel"><h2>登録した動画（<span id="admin-video-total">${videos.length}</span>件）</h2><div class="admin-video-tools"><input id="admin-video-search" type="search" value="${esc(adminVideoQuery)}" placeholder="タイトル・出演者・カテゴリ・備考で検索"><span class="admin-video-count" id="admin-video-count"></span></div><div id="admin-video-list"></div></section>
   <section class="panel"><h2>カテゴリ構成</h2>${renderAdminCategories(null)}</section></div>`;
   renderAdminVideoList();
   document.querySelector("#admin-video-search").addEventListener("input",e=>{adminVideoQuery=e.target.value;adminVideoPage=1;renderAdminVideoList()});
