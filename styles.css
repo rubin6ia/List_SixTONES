@@ -482,3 +482,17 @@
 .category-radio-search { margin:24px 0 18px; }
 .category-radio-search input { width:100%; padding:13px 16px 13px 42px; border:1px solid var(--line); border-radius:3px; background:var(--paper); outline:none; }
 .category-radio-search input:focus { border-color:#9b8879; }
+
+
+/* 2026-12-06: unified three-line record layout */
+.video-list .video-row { align-items: flex-start !important; }
+.video-list .video-row-content { display: flex !important; flex-direction: column !important; align-items: flex-start !important; gap: 2px !important; min-width: 0; }
+.video-list .video-title-line { width: 100%; min-width: 0; }
+.video-list .video-sub { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; align-items: center !important; gap: 3px 8px !important; margin: 0 !important; }
+.video-list .video-category-path { overflow-wrap: anywhere; }
+.video-list .video-performers { min-width: 0; max-width: 100%; color: var(--muted); font-size: 9px; line-height: 1.2; overflow-wrap: anywhere; }
+@media (max-width: 650px) {
+  .video-list .video-row { align-items: flex-start !important; }
+  .video-list .video-row-content { flex: 1 1 auto; }
+  .video-list .video-performers { font-size: 9px; }
+}

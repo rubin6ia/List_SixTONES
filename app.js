@@ -81,8 +81,12 @@ function sortVideos(list){
   });
 }
 function availablePerformers(list){
-  const customs=[...new Set(list.flatMap(v=>splitOtherPerformers(v.other_performers)))].sort((a,b)=>jaCollator.compare(a,b));
-  return [...performers,...customs];
+  const hasOther=list.some(v=>splitOtherPerformers(v.other_performers).length>0);
+  return hasOther?[...performers,"他の人"]:[...performers];
+}
+function matchesPerformerFilter(video,name){
+  if(name==="他の人") return splitOtherPerformers(video.other_performers).length>0;
+  return videoPerformerNames(video).includes(name);
 }
 function renderPerformerFilters(list){
   const options=availablePerformers(list);
@@ -99,7 +103,7 @@ function renderVideoControls(list){
   </select></label></div>${renderPerformerFilters(list)}`;
 }
 function renderVideos(list){
-  const filtered=performerFilters.length ? list.filter(v=>performerFilters.every(name=>videoPerformerNames(v).includes(name))) : list;
+  const filtered=performerFilters.length ? list.filter(v=>performerFilters.every(name=>matchesPerformerFilter(v,name))) : list;
   const controls=renderVideoControls(list);
   if(!filtered.length)return `${controls}<div class="empty">該当する動画はまだ登録されていません。</div>`;
   const sorted=sortVideos(filtered);
@@ -109,7 +113,8 @@ function renderVideos(list){
     const audioOnly=v.quality==="音声のみ";
     const kindIcon=audioOnly?"♫":hasTables?"▤":"▶";
     const kindLabel=hasTables?`一覧あり · ${tableCount}表`:audioOnly?"音声":"動画";
-    return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":audioOnly?"video-row-single video-row-audio":"video-row-single video-row-video"}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":audioOnly?"音声の詳細を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${kindIcon}</span><div class="video-title">${esc(v.title)}</div><span class="video-kind-label">${kindLabel}</span>${hasTables&&audioOnly?`<span class="audio-kind-label">音声</span>`:""}</div><div class="video-sub">${v.date?`<span>${dateLabel(v.date)}</span>`:""}<span>${esc(categoryPath(v.category_id))}</span>${videoPerformerNames(v).length?`<span>出演：${videoPerformerNames(v).map(esc).join("・")}</span>`:""}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
+    const names=videoPerformerNames(v);
+    return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":audioOnly?"video-row-single video-row-audio":"video-row-single video-row-video"}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":audioOnly?"音声の詳細を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${kindIcon}</span><div class="video-title">${esc(v.title)}</div><span class="video-kind-label">${kindLabel}</span>${hasTables&&audioOnly?`<span class="audio-kind-label">音声</span>`:""}</div><div class="video-sub"><span>${v.date?dateLabel(v.date):"日付未登録"}</span><span class="video-category-path">${esc(categoryPath(v.category_id))}</span></div><div class="video-performers">出演：${names.length?names.map(esc).join("・"):"未登録"}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
   }).join("")}</div>`;
 }
 function bindVideoControls(list, container){
@@ -220,7 +225,7 @@ function renderCategory(id){
   app.innerHTML=`<div class="category-navigation"><a class="back-link" href="${c.parent_id?`#/category/${c.parent_id}`:"#/"}">← 1つ戻る</a><a class="top-link" href="#/">↑ トップへ戻る</a></div>
     <div class="hero"><div><nav class="crumbs" aria-label="フォルダ階層"><a href="#/">SixTONES</a>${chain.map((x,index)=>`<span class="crumb-separator">›</span>${index===chain.length-1?`<span class="current-crumb" aria-current="page">${esc(x.name)}</span>`:`<a href="#/category/${x.id}">${esc(x.name)}</a>`}`).join("")}</nav><div class="eyebrow">CATEGORY</div><h1>${esc(c.name)}</h1></div><div class="count">${countVideos(id)} VIDEOS</div></div>
     ${childrenOf(id).length?`<p class="section-label">SUBCATEGORIES</p>${sub}`:""}
-    ${own.length?`${c.name==="SixTONESのオールナイトニッポンサタデースペシャル"?`<div class="search-wrap category-radio-search"><input id="radio-episode-search" type="search" placeholder="放送回の話題・キーワード・日付で検索"></div>`:""}<p class="section-label" style="margin-top:32px">VIDEOS · <span id="category-video-count">${own.length}</span></p><div id="category-video-results">${renderVideos(own)}</div>`:""}
+    ${own.length?`${c.name==="SixTONESのオールナイトニッポンサタデースペシャル"?`<div class="search-wrap category-radio-search"><input id="radio-episode-search" type="search" placeholder="放送回の話題・キーワードで検索"></div>`:""}<p class="section-label" style="margin-top:32px">VIDEOS · <span id="category-video-count">${own.length}</span></p><div id="category-video-results">${renderVideos(own)}</div>`:""}
     ${!childrenOf(id).length&&!own.length?`<div class="empty">このカテゴリにはまだ登録がありません。</div>`:""}`;
   const videoResults=app.querySelector("#category-video-results");
   if(videoResults) bindVideoControls(own,videoResults);
