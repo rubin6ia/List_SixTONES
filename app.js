@@ -222,22 +222,26 @@ function renderCategory(id){
   const chain=crumbs(id);
   const sub=renderCategoryCards(id);
   const own=videos.filter(v=>v.category_id===id);
+  const isRadioCategory=c.name==="SixTONESのオールナイトニッポンサタデースペシャル";
+  const radioCategoryIds=[id,...descendants(id).map(x=>x.id)];
+  const radioVideos=isRadioCategory?videos.filter(v=>radioCategoryIds.includes(v.category_id)):own;
   app.innerHTML=`<div class="category-navigation"><a class="back-link" href="${c.parent_id?`#/category/${c.parent_id}`:"#/"}">← 1つ戻る</a><a class="top-link" href="#/">↑ トップへ戻る</a></div>
     <div class="hero"><div><nav class="crumbs" aria-label="フォルダ階層"><a href="#/">SixTONES</a>${chain.map((x,index)=>`<span class="crumb-separator">›</span>${index===chain.length-1?`<span class="current-crumb" aria-current="page">${esc(x.name)}</span>`:`<a href="#/category/${x.id}">${esc(x.name)}</a>`}`).join("")}</nav><div class="eyebrow">CATEGORY</div><h1>${esc(c.name)}</h1></div><div class="count">${countVideos(id)} VIDEOS</div></div>
     ${childrenOf(id).length?`<p class="section-label">SUBCATEGORIES</p>${sub}`:""}
-    ${own.length?`${c.name==="SixTONESのオールナイトニッポンサタデースペシャル"?`<div class="search-wrap category-radio-search"><input id="radio-episode-search" type="search" placeholder="放送回の話題・キーワードで検索"></div>`:""}<p class="section-label" style="margin-top:32px">VIDEOS · <span id="category-video-count">${own.length}</span></p><div id="category-video-results">${renderVideos(own)}</div>`:""}
-    ${!childrenOf(id).length&&!own.length?`<div class="empty">このカテゴリにはまだ登録がありません。</div>`:""}`;
+    ${isRadioCategory?`<div class="search-wrap category-radio-search"><input id="radio-episode-search" type="search" placeholder="放送回の話題・キーワードで検索"></div><div id="radio-episode-search-results"></div>`:""}
+    ${own.length?`<p class="section-label" style="margin-top:32px">VIDEOS · <span id="category-video-count">${own.length}</span></p><div id="category-video-results">${renderVideos(own)}</div>`:""}
+    ${!childrenOf(id).length&&!own.length&&!isRadioCategory?`<div class="empty">このカテゴリにはまだ登録がありません。</div>`:""}`;
   const videoResults=app.querySelector("#category-video-results");
   if(videoResults) bindVideoControls(own,videoResults);
   const radioSearch=app.querySelector("#radio-episode-search");
-  if(radioSearch&&videoResults){
+  const radioResults=app.querySelector("#radio-episode-search-results");
+  if(radioSearch&&radioResults){
     radioSearch.addEventListener("input",e=>{
       const q=e.target.value.trim().toLocaleLowerCase("ja");
-      const matched=q?own.filter(v=>[v.title,v.title_kana,v.memo,v.date,v.quality,...videoPerformerNames(v)].join(" ").toLocaleLowerCase("ja").includes(q)):own;
-      const count=app.querySelector("#category-video-count");
-      if(count)count.textContent=matched.length;
-      videoResults.innerHTML=renderVideos(matched);
-      bindVideoControls(matched,videoResults);
+      if(!q){radioResults.innerHTML="";return;}
+      const matched=radioVideos.filter(v=>[v.title,v.title_kana,v.memo,v.date,v.quality,...videoPerformerNames(v)].join(" ").toLocaleLowerCase("ja").includes(q));
+      radioResults.innerHTML=`<p class="section-label">SEARCH RESULTS · ${matched.length}</p>${matched.length?renderVideos(matched):`<div class="empty">該当する動画がありません。</div>`}`;
+      if(matched.length)bindVideoControls(matched,radioResults);
     });
   }
 }
