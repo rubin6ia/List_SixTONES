@@ -213,7 +213,7 @@ function renderCategory(id){
   const chain=crumbs(id);
   const sub=renderCategoryCards(id);
   const own=videos.filter(v=>v.category_id===id);
-  const isRadioCategory=c.name==="SixTONESのオールナイトニッポンサタデースペシャル";
+  const isRadioCategory=c.name==="SixTONESANN"||c.name==="SixTONESのオールナイトニッポンサタデースペシャル";
   const radioCategoryIds=[id,...descendants(id).map(x=>x.id)];
   const radioVideos=isRadioCategory?videos.filter(v=>radioCategoryIds.includes(v.category_id)):own;
   app.innerHTML=`<div class="category-navigation"><a class="back-link" href="${c.parent_id?`#/category/${c.parent_id}`:"#/"}">← 1つ戻る</a><a class="top-link" href="#/">↑ トップへ戻る</a></div>
