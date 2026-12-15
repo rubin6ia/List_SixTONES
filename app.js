@@ -204,16 +204,7 @@ async function saveDetailTableForm(form, tableId=null){
 function renderHome(){
   setNav(false);
   app.innerHTML=`<section class="hero"><div><div class="eyebrow">PERSONAL VIDEO COLLECTION</div><h1>SixTONES</h1><p>動画所持リスト</p></div><div class="count">${videos.length} VIDEOS</div></section>
-  <div class="search-wrap"><input id="search" type="search" placeholder="動画タイトル・出演者・備考・カテゴリで検索"></div>
   <div id="home-results"><p class="section-label">CATEGORIES</p>${renderCategoryCards(null)}</div>`;
-  document.querySelector("#search").addEventListener("input",e=>{
-    const q=e.target.value.trim().toLowerCase();
-    const target=document.querySelector("#home-results");
-    if(!q){target.innerHTML=`<p class="section-label">CATEGORIES</p>${renderCategoryCards(null)}`;return;}
-    const found=videos.filter(v=>[v.title,v.memo,v.quality,categoryPath(v.category_id),...(v.performers||[]),v.other_performers].join(" ").toLowerCase().includes(q));
-    target.innerHTML=`<p class="section-label">SEARCH RESULTS · ${found.length}</p>${renderVideos(found)}`;
-    bindVideoControls(found,target);
-  });
 }
 function renderCategory(id){
   setNav(false);
@@ -239,7 +230,7 @@ function renderCategory(id){
     radioSearch.addEventListener("input",e=>{
       const q=e.target.value.trim().toLocaleLowerCase("ja");
       if(!q){radioResults.innerHTML="";return;}
-      const matched=radioVideos.filter(v=>[v.title,v.title_kana,v.memo,v.date,v.quality,...videoPerformerNames(v)].join(" ").toLocaleLowerCase("ja").includes(q));
+      const matched=radioVideos.filter(v=>[v.title,v.title_kana,v.memo,v.date,v.quality,categoryPath(v.category_id),...videoPerformerNames(v)].join(" ").toLocaleLowerCase("ja").includes(q));
       radioResults.innerHTML=`<p class="section-label">SEARCH RESULTS · ${matched.length}</p>${matched.length?renderVideos(matched):`<div class="empty">該当する動画がありません。</div>`}`;
       if(matched.length)bindVideoControls(matched,radioResults);
     });
@@ -265,7 +256,7 @@ function renderAdminVideoList(){
   target.querySelector("#admin-video-prev").onclick=()=>{adminVideoPage--;renderAdminVideoList()};
   target.querySelector("#admin-video-next").onclick=()=>{adminVideoPage++;renderAdminVideoList()};
   target.querySelectorAll("[data-edit-video]").forEach(b=>b.onclick=()=>{editingVideo=videos.find(v=>v.id===b.dataset.editVideo);videoDraft=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
-  target.querySelectorAll("[data-copy-video]").forEach(b=>b.onclick=()=>{const source=videos.find(v=>v.id===b.dataset.copyVideo);if(!source)return;editingVideo=null;videoDraft={...source,performers:[...(source.performers||[])],memo:""};renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
+  target.querySelectorAll("[data-copy-video]").forEach(b=>b.onclick=()=>{const source=videos.find(v=>v.id===b.dataset.copyVideo);if(!source)return;editingVideo=null;videoDraft={...source,performers:[...(source.performers||[])],other_performers:null,memo:""};renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
   target.querySelectorAll("[data-delete-video]").forEach(b=>b.onclick=async()=>{if(confirm("この動画を削除しますか？")){const {error}=await sb.from("videos").delete().eq("id",b.dataset.deleteVideo);if(error)alert(error.message);else{await refresh();renderAdmin()}}});
 }
 function renderAdmin(){
@@ -305,7 +296,7 @@ function renderAdmin(){
   document.querySelector("#add-video").onclick=()=>{editingVideo=null;videoDraft=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#cancel-video").onclick=()=>{editingVideo=null;videoDraft=null;renderAdmin()};
   const copyAsNew=document.querySelector("#copy-as-new");
-  if(copyAsNew)copyAsNew.onclick=()=>{if(!editingVideo)return;videoDraft={...editingVideo,performers:[...(editingVideo.performers||[])],memo:""};editingVideo=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
+  if(copyAsNew)copyAsNew.onclick=()=>{if(!editingVideo)return;videoDraft={...editingVideo,performers:[...(editingVideo.performers||[])],other_performers:null,memo:""};editingVideo=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#add-category").onclick=()=>{editingCategory=null;renderAdmin();document.querySelector("#category-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#cancel-category").onclick=()=>{editingCategory=null;renderAdmin()};
   document.querySelector("#video-form").onsubmit=saveVideo;
@@ -366,7 +357,7 @@ async function saveVideo(e){
   await refresh();
   editingVideo=null;
   // 複製登録後は内容と日付を残し、備考だけ空欄にして次回分を続けて登録できるようにする
-  videoDraft=wasCopy?{...data,memo:""}:null;
+  videoDraft=wasCopy?{...data,other_performers:null,memo:""}:null;
   adminVideoPage=1;
   renderAdmin();
   const notice=document.createElement("p");notice.className="success";notice.textContent=wasCopy?"登録を追加しました。次回分も続けて登録できます。":"変更を保存しました。";
