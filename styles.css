@@ -486,3 +486,15 @@
 .category-radio-search { margin:24px 0 18px; }
 .category-radio-search input { width:100%; padding:13px 16px 13px 42px; border:1px solid var(--line); border-radius:3px; background:var(--paper); outline:none; }
 .category-radio-search input:focus { border-color:#9b8879; }
+
+
+/* 2026-12-17: video records use a consistent three-line layout */
+.video-list .video-row { align-items:center !important; }
+.video-list .video-row-content { display:flex !important; flex-direction:column !important; justify-content:center !important; min-width:0 !important; gap:1px !important; }
+.video-list .video-title-line { display:flex !important; align-items:center !important; min-width:0 !important; width:100% !important; gap:5px !important; }
+.video-list .video-title { display:block !important; flex:1 1 auto !important; min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; line-height:1.2 !important; }
+.video-list .video-kind-label, .video-list .audio-kind-label { flex:0 0 auto !important; }
+.video-list .video-sub { display:flex !important; align-items:center !important; flex-wrap:nowrap !important; min-width:0 !important; overflow:hidden !important; white-space:nowrap !important; line-height:1.2 !important; margin:0 !important; gap:0 9px !important; }
+.video-list .video-sub span { min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
+.video-list .video-performers { display:block !important; min-width:0 !important; min-height:1.2em !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; color:var(--muted) !important; font-size:9px !important; line-height:1.2 !important; }
+.video-list .quality { align-self:center !important; flex:0 0 auto !important; }
