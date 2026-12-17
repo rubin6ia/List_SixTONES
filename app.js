@@ -112,8 +112,8 @@ function renderVideos(list){
     const hasTables=tableCount>0;
     const audioOnly=v.quality==="音声のみ";
     const kindIcon=audioOnly?"♫":hasTables?"▤":"▶";
-    const kindLabel=hasTables?`一覧あり · ${tableCount}表`:audioOnly?"音声":"動画";
-    return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":audioOnly?"video-row-single video-row-audio":"video-row-single video-row-video"}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":audioOnly?"音声の詳細を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${kindIcon}</span><div class="video-title">${esc(v.title)}</div><span class="video-kind-label">${kindLabel}</span>${hasTables&&audioOnly?`<span class="audio-kind-label">音声</span>`:""}</div><div class="video-sub"><span>${v.date?dateLabel(v.date):""}</span><span>${esc(categoryPath(v.category_id))}</span></div><div class="video-performers">${videoPerformerNames(v).length?`出演：${videoPerformerNames(v).map(esc).join("・")}`:" "}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
+    const kindLabel=hasTables?`一覧あり · ${tableCount}表`:"";
+    return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":audioOnly?"video-row-single video-row-audio":"video-row-single video-row-video"}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":audioOnly?"音声の詳細を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${kindIcon}</span><div class="video-title">${esc(v.title)}</div>${hasTables?`<span class="video-kind-label">${kindLabel}</span>`:""}</div><div class="video-sub"><span>${v.date?dateLabel(v.date):""}</span><span>${esc(categoryPath(v.category_id))}</span></div><div class="video-performers">${videoPerformerNames(v).length?`出演：${videoPerformerNames(v).map(esc).join("・")}`:" "}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
   }).join("")}</div>`;
 }
 function bindVideoControls(list, container){
@@ -260,7 +260,7 @@ function renderAdminVideoList(){
   target.querySelector("#admin-video-prev").onclick=()=>{adminVideoPage--;renderAdminVideoList()};
   target.querySelector("#admin-video-next").onclick=()=>{adminVideoPage++;renderAdminVideoList()};
   target.querySelectorAll("[data-edit-video]").forEach(b=>b.onclick=()=>{editingVideo=videos.find(v=>v.id===b.dataset.editVideo);videoDraft=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
-  target.querySelectorAll("[data-copy-video]").forEach(b=>b.onclick=()=>{const source=videos.find(v=>v.id===b.dataset.copyVideo);if(!source)return;editingVideo=null;videoDraft={...source,performers:[...(source.performers||[])],memo:""};renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
+  target.querySelectorAll("[data-copy-video]").forEach(b=>b.onclick=()=>{const source=videos.find(v=>v.id===b.dataset.copyVideo);if(!source)return;editingVideo=null;videoDraft={...source,performers:[...(source.performers||[])],other_performers:null,memo:""};renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
   target.querySelectorAll("[data-delete-video]").forEach(b=>b.onclick=async()=>{if(confirm("この動画を削除しますか？")){const {error}=await sb.from("videos").delete().eq("id",b.dataset.deleteVideo);if(error)alert(error.message);else{await refresh();renderAdmin()}}});
 }
 function renderAdmin(){
@@ -300,7 +300,7 @@ function renderAdmin(){
   document.querySelector("#add-video").onclick=()=>{editingVideo=null;videoDraft=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#cancel-video").onclick=()=>{editingVideo=null;videoDraft=null;renderAdmin()};
   const copyAsNew=document.querySelector("#copy-as-new");
-  if(copyAsNew)copyAsNew.onclick=()=>{if(!editingVideo)return;videoDraft={...editingVideo,performers:[...(editingVideo.performers||[])],memo:""};editingVideo=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
+  if(copyAsNew)copyAsNew.onclick=()=>{if(!editingVideo)return;videoDraft={...editingVideo,performers:[...(editingVideo.performers||[])],other_performers:null,memo:""};editingVideo=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#add-category").onclick=()=>{editingCategory=null;renderAdmin();document.querySelector("#category-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#cancel-category").onclick=()=>{editingCategory=null;renderAdmin()};
   document.querySelector("#video-form").onsubmit=saveVideo;
@@ -362,7 +362,7 @@ async function saveVideo(e){
   // 保存した動画を編集対象として維持し、直後に詳細画面の表を追加できるようにする
   editingVideo=data;
   // 複製登録後も次回分を続けて登録できるよう、複製元の入力内容は維持する
-  videoDraft=wasCopy?{...data,memo:""}:null;
+  videoDraft=wasCopy?{...data,other_performers:null,memo:""}:null;
   adminVideoPage=1;
   renderAdmin();
   const notice=document.createElement("p");notice.className="success";notice.textContent=wasCopy?"登録を追加しました。表を追加する場合は、登録した動画の「編集」から開いてください。":"動画を保存しました。下の「詳細画面の表」から表を追加できます。";
