@@ -504,3 +504,10 @@
 .category-total-count { color:var(--muted); font-size:11px; margin-top:4px; }
 .category-hit-count { margin-top:4px; margin-bottom:14px; }
 .category-subcategories-label { margin-top:32px; }
+
+
+/* 2026-12-18: 画像レコードを動画・音声と区別 */
+.video-list .video-row-image { border-left:3px solid #b58a55 !important; background:#fffaf2 !important; padding-left:6px !important; }
+.video-list .video-row-image .video-kind-icon { color:#956b35 !important; background:#f3e6d2 !important; font-size:11px !important; }
+.video-list .video-row-image .video-kind-label { color:#956b35 !important; background:#f7eddf !important; }
+.video-list .video-row-image:hover { background:#f8f0e3 !important; }
