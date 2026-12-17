@@ -94,13 +94,13 @@ function renderPerformerFilters(list){
 }
 function renderVideoControls(list){
   const sortBy=videoSort.split("-")[0], sortOrder=videoSort.split("-")[1]||"asc";
-  return `<div class="video-controls"><label>並べ替え <select id="video-sort-by">
+  return `${renderPerformerFilters(list)}<div class="video-controls"><label>並べ替え <select id="video-sort-by">
     <option value="date" ${sortBy==="date"?"selected":""}>日付</option>
     <option value="title" ${sortBy==="title"?"selected":""}>名前</option>
   </select></label><label>順序 <select id="video-sort-order">
     <option value="asc" ${sortOrder==="asc"?"selected":""}>昇順</option>
     <option value="desc" ${sortOrder==="desc"?"selected":""}>降順</option>
-  </select></label></div>${renderPerformerFilters(list)}`;
+  </select></label></div>`;
 }
 function renderVideoRows(list){
   if(!list.length)return `<div class="empty">該当する動画はまだ登録されていません。</div>`;
@@ -205,7 +205,7 @@ async function saveDetailTableForm(form, tableId=null){
 function renderHome(){
   setNav(false);
   app.innerHTML=`<section class="hero"><div><div class="eyebrow">PERSONAL VIDEO COLLECTION</div><h1>SixTONES</h1><p>動画所持リスト</p></div><div class="count">${videos.length} VIDEOS</div></section>
-  <div class="search-wrap"><input id="search" type="search" placeholder="動画タイトル・出演者・備考・カテゴリで検索"></div>
+  <div class="search-wrap"><input id="search" type="search" placeholder="タイトル・キーワードで検索"></div>
   <div id="home-results"><p class="section-label">CATEGORIES</p>${renderCategoryCards(null)}</div>`;
   document.querySelector("#search").addEventListener("input",e=>{
     const q=e.target.value.trim().toLowerCase();
@@ -225,7 +225,7 @@ function renderCategory(id){
   const own=videos.filter(v=>v.category_id===id);
   app.innerHTML=`<div class="category-navigation"><a class="back-link" href="${c.parent_id?`#/category/${c.parent_id}`:"#/"}">← 1つ戻る</a><a class="top-link" href="#/">↑ トップへ戻る</a></div>
     <div class="hero"><div><nav class="crumbs" aria-label="フォルダ階層"><a href="#/">SixTONES</a>${chain.map((x,index)=>`<span class="crumb-separator">›</span>${index===chain.length-1?`<span class="current-crumb" aria-current="page">${esc(x.name)}</span>`:`<a href="#/category/${x.id}">${esc(x.name)}</a>`}`).join("")} </nav><div class="eyebrow">CATEGORY</div><h1>${esc(c.name)}</h1><div class="category-total-count">${own.length} Videos</div></div></div>
-    ${own.length?`<div class="search-wrap category-radio-search"><input id="category-video-search" type="search" placeholder="タイトル・出演者・備考・日付などで検索"></div><div id="category-video-content"></div>`:""}
+    ${own.length?`<div class="search-wrap category-radio-search"><input id="category-video-search" type="search" placeholder="タイトル・キーワードで検索"></div><div id="category-video-content"></div>`:""}
     ${childrenOf(id).length?`<p class="section-label category-subcategories-label">SUBCATEGORIES</p>${sub}`:""}
     ${!childrenOf(id).length&&!own.length?`<div class="empty">このカテゴリにはまだ登録がありません。</div>`:""}`;
   const search=app.querySelector("#category-video-search");
@@ -312,7 +312,7 @@ function renderAdmin(){
   ${renderDetailTableEditor()}
   <div class="toolbar"><strong>カテゴリ管理</strong><button class="btn" id="add-category">＋ カテゴリを追加</button></div>
   <section class="panel" id="category-editor"><h2>${editingCategory?"カテゴリを編集":"カテゴリを追加"}</h2><form id="category-form"><div class="field"><label>カテゴリ名 *</label><input name="name" required value="${esc(editingCategory?.name||"")}" placeholder="例：FC動画"></div><div class="field"><label>親カテゴリ（空欄なら最上位）</label><select name="parent_id"><option value="">最上位カテゴリ</option>${categoryOptions(editingCategory?.parent_id||"")}</select></div><div class="inline-actions"><button class="btn" type="submit">${editingCategory?"変更を保存":"追加する"}</button><button class="btn secondary" type="button" id="cancel-category">クリア</button></div><div id="category-message"></div></form></section>
-  <section class="panel"><h2>登録した動画（${videos.length}件）</h2><div class="admin-video-tools"><input id="admin-video-search" type="search" value="${esc(adminVideoQuery)}" placeholder="タイトル・出演者・カテゴリ・備考で検索"><span class="admin-video-count" id="admin-video-count"></span></div><div id="admin-video-list"></div></section>
+  <section class="panel"><h2>登録した動画（${videos.length}件）</h2><div class="admin-video-tools"><input id="admin-video-search" type="search" value="${esc(adminVideoQuery)}" placeholder="タイトル・キーワードで検索"><span class="admin-video-count" id="admin-video-count"></span></div><div id="admin-video-list"></div></section>
   <section class="panel"><h2>カテゴリ構成</h2>${renderAdminCategories(null)}</section></div>`;
   renderAdminVideoList();
   document.querySelector("#admin-video-search").addEventListener("input",e=>{adminVideoQuery=e.target.value;adminVideoPage=1;renderAdminVideoList()});
