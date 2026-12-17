@@ -102,12 +102,10 @@ function renderVideoControls(list){
     <option value="desc" ${sortOrder==="desc"?"selected":""}>降順</option>
   </select></label></div>${renderPerformerFilters(list)}`;
 }
-function renderVideos(list){
-  const filtered=performerFilters.length ? list.filter(v=>performerFilters.every(name=>matchesPerformerFilter(v,name))) : list;
-  const controls=renderVideoControls(list);
-  if(!filtered.length)return `${controls}<div class="empty">該当する動画はまだ登録されていません。</div>`;
-  const sorted=sortVideos(filtered);
-  return `${controls}<div class="video-list">${sorted.map(v=>{
+function renderVideoRows(list){
+  if(!list.length)return `<div class="empty">該当する動画はまだ登録されていません。</div>`;
+  const sorted=sortVideos(list);
+  return `<div class="video-list">${sorted.map(v=>{
     const tableCount=detailTables.filter(t=>t.video_id===v.id).length;
     const hasTables=tableCount>0;
     const audioOnly=v.quality==="音声のみ";
@@ -115,6 +113,10 @@ function renderVideos(list){
     const kindLabel=hasTables?`一覧あり · ${tableCount}表`:"";
     return `<article class="video-row video-row-clickable ${hasTables?"video-row-has-tables":audioOnly?"video-row-single video-row-audio":"video-row-single video-row-video"}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${hasTables?"所持動画一覧を表示":audioOnly?"音声の詳細を表示":"動画の詳細を表示"}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${kindIcon}</span><div class="video-title">${esc(v.title)}</div>${hasTables?`<span class="video-kind-label">${kindLabel}</span>`:""}</div><div class="video-sub"><span>${v.date?dateLabel(v.date):""}</span><span>${esc(categoryPath(v.category_id))}</span></div><div class="video-performers">${videoPerformerNames(v).length?`出演：${videoPerformerNames(v).map(esc).join("・")}`:" "}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
   }).join("")}</div>`;
+}
+function renderVideos(list){
+  const filtered=performerFilters.length ? list.filter(v=>performerFilters.every(name=>matchesPerformerFilter(v,name))) : list;
+  return `${renderVideoControls(list)}${renderVideoRows(filtered)}`;
 }
 function bindVideoControls(list, container){
   const sortBy=container.querySelector("#video-sort-by");
@@ -222,23 +224,41 @@ function renderCategory(id){
   const sub=renderCategoryCards(id);
   const own=videos.filter(v=>v.category_id===id);
   app.innerHTML=`<div class="category-navigation"><a class="back-link" href="${c.parent_id?`#/category/${c.parent_id}`:"#/"}">← 1つ戻る</a><a class="top-link" href="#/">↑ トップへ戻る</a></div>
-    <div class="hero"><div><nav class="crumbs" aria-label="フォルダ階層"><a href="#/">SixTONES</a>${chain.map((x,index)=>`<span class="crumb-separator">›</span>${index===chain.length-1?`<span class="current-crumb" aria-current="page">${esc(x.name)}</span>`:`<a href="#/category/${x.id}">${esc(x.name)}</a>`}`).join("")}</nav><div class="eyebrow">CATEGORY</div><h1>${esc(c.name)}</h1></div><div class="count">${countVideos(id)} VIDEOS</div></div>
-    ${childrenOf(id).length?`<p class="section-label">SUBCATEGORIES</p>${sub}`:""}
-    ${own.length?`${c.name==="SixTONESのオールナイトニッポンサタデースペシャル"?`<div class="search-wrap category-radio-search"><input id="radio-episode-search" type="search" placeholder="放送回の話題・キーワード・日付で検索"></div>`:""}<p class="section-label" style="margin-top:32px">VIDEOS · <span id="category-video-count">${own.length}</span></p><div id="category-video-results">${renderVideos(own)}</div>`:""}
+    <div class="hero"><div><nav class="crumbs" aria-label="フォルダ階層"><a href="#/">SixTONES</a>${chain.map((x,index)=>`<span class="crumb-separator">›</span>${index===chain.length-1?`<span class="current-crumb" aria-current="page">${esc(x.name)}</span>`:`<a href="#/category/${x.id}">${esc(x.name)}</a>`}`).join("")} </nav><div class="eyebrow">CATEGORY</div><h1>${esc(c.name)}</h1><div class="category-total-count">${own.length} Videos</div></div></div>
+    ${own.length?`<div class="search-wrap category-radio-search"><input id="category-video-search" type="search" placeholder="タイトル・出演者・備考・日付などで検索"></div><div id="category-video-content"></div>`:""}
+    ${childrenOf(id).length?`<p class="section-label category-subcategories-label">SUBCATEGORIES</p>${sub}`:""}
     ${!childrenOf(id).length&&!own.length?`<div class="empty">このカテゴリにはまだ登録がありません。</div>`:""}`;
-  const videoResults=app.querySelector("#category-video-results");
-  if(videoResults) bindVideoControls(own,videoResults);
-  const radioSearch=app.querySelector("#radio-episode-search");
-  if(radioSearch&&videoResults){
-    radioSearch.addEventListener("input",e=>{
-      const q=e.target.value.trim().toLocaleLowerCase("ja");
-      const matched=q?own.filter(v=>[v.title,v.title_kana,v.memo,v.date,v.quality,...videoPerformerNames(v)].join(" ").toLocaleLowerCase("ja").includes(q)):own;
-      const count=app.querySelector("#category-video-count");
-      if(count)count.textContent=matched.length;
-      videoResults.innerHTML=renderVideos(matched);
-      bindVideoControls(matched,videoResults);
-    });
-  }
+  const search=app.querySelector("#category-video-search");
+  const content=app.querySelector("#category-video-content");
+  if(!content)return;
+  let query="";
+  const renderContent=()=>{
+    const q=query.trim().toLocaleLowerCase("ja");
+    const searched=q?own.filter(v=>[v.title,v.title_kana,v.memo,v.date,v.quality,...videoPerformerNames(v)].join(" ").toLocaleLowerCase("ja").includes(q)):own;
+    const filtered=performerFilters.length?searched.filter(v=>performerFilters.every(name=>matchesPerformerFilter(v,name))):searched;
+    content.innerHTML=`${renderVideoControls(own)}<p class="section-label category-hit-count">Videos・${filtered.length}</p>${renderVideoRows(filtered)}`;
+    bindCategoryVideoControls(searched,content,renderContent);
+  };
+  if(search)search.addEventListener("input",e=>{query=e.target.value;renderContent()});
+  renderContent();
+}
+function bindCategoryVideoControls(list,container,rerender){
+  const sortBy=container.querySelector("#video-sort-by");
+  const sortOrder=container.querySelector("#video-sort-order");
+  const updateSort=()=>{videoSort=`${sortBy.value}-${sortOrder.value}`;rerender()};
+  if(sortBy)sortBy.addEventListener("change",updateSort);
+  if(sortOrder)sortOrder.addEventListener("change",updateSort);
+  container.querySelectorAll("[data-performer-filter]").forEach(button=>button.addEventListener("click",()=>{
+    const name=button.dataset.performerFilter;
+    performerFilters=performerFilters.includes(name)?performerFilters.filter(x=>x!==name):[...performerFilters,name];
+    rerender();
+  }));
+  const clear=container.querySelector("#clear-performer-filter");
+  if(clear)clear.addEventListener("click",()=>{performerFilters=[];rerender()});
+  container.querySelectorAll("[data-video-detail]").forEach(row=>{
+    row.addEventListener("click",()=>openVideoDetail(row.dataset.videoDetail));
+    row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openVideoDetail(row.dataset.videoDetail)}});
+  });
 }
 function adminVideoMatches(v, query){
   const q=String(query||"").trim().toLocaleLowerCase("ja");

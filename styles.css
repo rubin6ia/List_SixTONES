@@ -498,3 +498,9 @@
 .video-list .video-sub span { min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
 .video-list .video-performers { display:block !important; min-width:0 !important; min-height:1.2em !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; color:var(--muted) !important; font-size:9px !important; line-height:1.2 !important; }
 .video-list .quality { align-self:center !important; flex:0 0 auto !important; }
+
+
+/* 2026-12-17: consistent category search and result-count layout */
+.category-total-count { color:var(--muted); font-size:11px; margin-top:4px; }
+.category-hit-count { margin-top:4px; margin-bottom:14px; }
+.category-subcategories-label { margin-top:32px; }
