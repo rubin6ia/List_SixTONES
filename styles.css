@@ -507,7 +507,7 @@
 
 
 /* 2026-12-18: 画像レコードを動画・音声と区別 */
-.video-list .video-row-image { border-left:3px solid #b58a55 !important; background:#fffaf2 !important; padding-left:6px !important; }
-.video-list .video-row-image .video-kind-icon { color:#956b35 !important; background:#f3e6d2 !important; font-size:11px !important; }
-.video-list .video-row-image .video-kind-label { color:#956b35 !important; background:#f7eddf !important; }
-.video-list .video-row-image:hover { background:#f8f0e3 !important; }
+.video-list .video-row-image { border-left:3px solid #668B4E !important; background:#EDF4E8 !important; padding-left:6px !important; }
+.video-list .video-row-image .video-kind-icon { color:#668B4E !important; background:#DDEBD4 !important; font-size:11px !important; }
+.video-list .video-row-image .video-kind-label { color:#668B4E !important; background:#E2EEDB !important; }
+.video-list .video-row-image:hover { background:#E4EFDC !important; }
