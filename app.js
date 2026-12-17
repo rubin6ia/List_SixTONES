@@ -81,8 +81,12 @@ function sortVideos(list){
   });
 }
 function availablePerformers(list){
-  const customs=[...new Set(list.flatMap(v=>splitOtherPerformers(v.other_performers)))].sort((a,b)=>jaCollator.compare(a,b));
-  return [...performers,...customs];
+  const hasOtherPeople=list.some(v=>splitOtherPerformers(v.other_performers).length>0);
+  return hasOtherPeople ? [...performers,"他の人"] : [...performers];
+}
+function matchesPerformerFilter(video, name){
+  if(name === "他の人") return splitOtherPerformers(video.other_performers).length > 0;
+  return (Array.isArray(video.performers) ? video.performers : []).includes(name);
 }
 function renderPerformerFilters(list){
   const options=availablePerformers(list);
@@ -99,7 +103,7 @@ function renderVideoControls(list){
   </select></label></div>${renderPerformerFilters(list)}`;
 }
 function renderVideos(list){
-  const filtered=performerFilters.length ? list.filter(v=>performerFilters.every(name=>videoPerformerNames(v).includes(name))) : list;
+  const filtered=performerFilters.length ? list.filter(v=>performerFilters.every(name=>matchesPerformerFilter(v,name))) : list;
   const controls=renderVideoControls(list);
   if(!filtered.length)return `${controls}<div class="empty">該当する動画はまだ登録されていません。</div>`;
   const sorted=sortVideos(filtered);
