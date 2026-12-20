@@ -110,11 +110,12 @@ function renderVideoRows(list){
     const hasTables=tableCount>0;
     const imageOnly=v.quality==="画像";
     const audioOnly=v.quality==="音声のみ";
-    const kindIcon=imageOnly?"▧":audioOnly?"♫":hasTables?"▤":"▶";
+    const otherOnly=v.quality==="その他";
+    const kindIcon=hasTables?"▦":imageOnly?"▧":audioOnly?"≋":otherOnly?"◆":"▶";
     const kindLabel=hasTables?`一覧あり · ${tableCount}表`:"";
-    const rowKindClass=hasTables?"video-row-has-tables":audioOnly?"video-row-single video-row-audio":"video-row-single video-row-video";
-    const rowClasses=`${rowKindClass}${imageOnly?" video-row-image":""}`;
-    const detailLabel=imageOnly?"画像の詳細を表示":audioOnly?"音声の詳細を表示":hasTables?"所持動画一覧を表示":"動画の詳細を表示";
+    const rowKindClass=hasTables?"video-row-has-tables":imageOnly?"video-row-single video-row-image":audioOnly?"video-row-single video-row-audio":otherOnly?"video-row-single video-row-other":"video-row-single video-row-video";
+    const rowClasses=rowKindClass;
+    const detailLabel=imageOnly?"画像の詳細を表示":audioOnly?"音声の詳細を表示":hasTables?"所持動画一覧を表示":otherOnly?"その他の詳細を表示":"動画の詳細を表示";
     return `<article class="video-row video-row-clickable ${rowClasses}" data-video-detail="${v.id}" role="button" tabindex="0" aria-label="${esc(v.title)} ${detailLabel}"><div class="video-row-content"><div class="video-title-line"><span class="video-kind-icon" aria-hidden="true">${kindIcon}</span><div class="video-title">${esc(v.title)}</div>${hasTables?`<span class="video-kind-label">${kindLabel}</span>`:""}</div><div class="video-sub"><span>${v.date?dateLabel(v.date):""}</span><span>${esc(categoryPath(v.category_id))}</span></div><div class="video-performers">${videoPerformerNames(v).length?`出演：${videoPerformerNames(v).map(esc).join("・")}`:" "}</div></div>${v.quality?`<span class="quality">${esc(v.quality)}</span>`:""}</article>`;
   }).join("")}</div>`;
 }
