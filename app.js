@@ -111,7 +111,7 @@ function renderVideoRows(list){
     const imageOnly=v.quality==="画像";
     const audioOnly=v.quality==="音声のみ";
     const otherOnly=v.quality==="その他";
-    const kindIcon=hasTables?"▦":imageOnly?"▧":audioOnly?"≋":otherOnly?"◆":"▶";
+    const kindIcon=hasTables?"▦":imageOnly?"▧":audioOnly?"♫":otherOnly?"◆":"▶";
     const kindLabel=hasTables?`一覧あり · ${tableCount}表`:"";
     const rowKindClass=hasTables?"video-row-has-tables":imageOnly?"video-row-single video-row-image":audioOnly?"video-row-single video-row-audio":otherOnly?"video-row-single video-row-other":"video-row-single video-row-video";
     const rowClasses=rowKindClass;
@@ -285,7 +285,7 @@ function renderAdminVideoList(){
   target.querySelector("#admin-video-prev").onclick=()=>{adminVideoPage--;renderAdminVideoList()};
   target.querySelector("#admin-video-next").onclick=()=>{adminVideoPage++;renderAdminVideoList()};
   target.querySelectorAll("[data-edit-video]").forEach(b=>b.onclick=()=>{editingVideo=videos.find(v=>v.id===b.dataset.editVideo);videoDraft=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
-  target.querySelectorAll("[data-copy-video]").forEach(b=>b.onclick=()=>{const source=videos.find(v=>v.id===b.dataset.copyVideo);if(!source)return;editingVideo=null;videoDraft={...source,performers:[...(source.performers||[])],other_performers:null,memo:""};renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
+  target.querySelectorAll("[data-copy-video]").forEach(b=>b.onclick=()=>{const source=videos.find(v=>v.id===b.dataset.copyVideo);if(!source)return;const sourceTables=detailTables.filter(t=>t.video_id===source.id).sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)).map(t=>({title:t.title,columns:Array.isArray(t.columns)?[...t.columns]:[],rows:Array.isArray(t.rows)?t.rows.map(row=>Array.isArray(row)?[...row]:row):[],sort_order:Number(t.sort_order)||0}));editingVideo=null;videoDraft={...source,performers:[...(source.performers||[])],other_performers:null,memo:"",_copyDetailTables:sourceTables};renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})});
   target.querySelectorAll("[data-delete-video]").forEach(b=>b.onclick=async()=>{if(confirm("この動画を削除しますか？")){const {error}=await sb.from("videos").delete().eq("id",b.dataset.deleteVideo);if(error)alert(error.message);else{await refresh();renderAdmin()}}});
 }
 function renderAdmin(){
@@ -325,7 +325,7 @@ function renderAdmin(){
   document.querySelector("#add-video").onclick=()=>{editingVideo=null;videoDraft=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#cancel-video").onclick=()=>{editingVideo=null;videoDraft=null;renderAdmin()};
   const copyAsNew=document.querySelector("#copy-as-new");
-  if(copyAsNew)copyAsNew.onclick=()=>{if(!editingVideo)return;videoDraft={...editingVideo,performers:[...(editingVideo.performers||[])],other_performers:null,memo:""};editingVideo=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
+  if(copyAsNew)copyAsNew.onclick=()=>{if(!editingVideo)return;const source=editingVideo;const sourceTables=detailTables.filter(t=>t.video_id===source.id).sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)).map(t=>({title:t.title,columns:Array.isArray(t.columns)?[...t.columns]:[],rows:Array.isArray(t.rows)?t.rows.map(row=>Array.isArray(row)?[...row]:row):[],sort_order:Number(t.sort_order)||0}));videoDraft={...source,performers:[...(source.performers||[])],other_performers:null,memo:"",_copyDetailTables:sourceTables};editingVideo=null;renderAdmin();document.querySelector("#video-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#add-category").onclick=()=>{editingCategory=null;renderAdmin();document.querySelector("#category-editor").scrollIntoView({behavior:"smooth"})};
   document.querySelector("#cancel-category").onclick=()=>{editingCategory=null;renderAdmin()};
   document.querySelector("#video-form").onsubmit=saveVideo;
@@ -383,14 +383,22 @@ async function saveVideo(e){
   const {data,error}=result;
   const msg=document.querySelector("#video-message");
   if(error){msg.className="error";msg.textContent=error.message;return;}
+  // 複製元に紐づく詳細表は、新しい動画IDで別レコードとして複製する
+  let copiedTablesError=null;
+  const tablesToCopy=wasCopy&&Array.isArray(videoDraft?._copyDetailTables)?videoDraft._copyDetailTables:[];
+  if(!editingVideo&&tablesToCopy.length){
+    const tableRows=tablesToCopy.map(t=>({video_id:data.id,title:t.title,columns:t.columns,rows:t.rows,sort_order:t.sort_order}));
+    const copied=await sb.from("video_detail_tables").insert(tableRows);
+    if(copied.error)copiedTablesError=copied.error;
+  }
   await refresh();
-  // 保存した動画を編集対象として維持し、直後に詳細画面の表を追加できるようにする
+  // 保存した動画を編集対象として維持し、複製された表も直後から確認できるようにする
   editingVideo=data;
-  // 複製登録後も次回分を続けて登録できるよう、複製元の入力内容は維持する
-  videoDraft=wasCopy?{...data,other_performers:null,memo:""}:null;
+  videoDraft=wasCopy?{...data,other_performers:null,memo:"",_copyDetailTables:tablesToCopy}:null;
   adminVideoPage=1;
   renderAdmin();
-  const notice=document.createElement("p");notice.className="success";notice.textContent=wasCopy?"登録を追加しました。表を追加する場合は、登録した動画の「編集」から開いてください。":"動画を保存しました。下の「詳細画面の表」から表を追加できます。";
+  const notice=document.createElement("p");notice.className=copiedTablesError?"error":"success";
+  notice.textContent=copiedTablesError?`動画は登録されましたが、表の複製に失敗しました：${copiedTablesError.message}`:wasCopy?`登録を追加しました。${tablesToCopy.length?`表も${tablesToCopy.length}件複製しました。`:""}`:"動画を保存しました。下の「詳細画面の表」から表を追加できます。";
   document.querySelector("#video-form")?.appendChild(notice);
 }
 async function saveCategory(e){
